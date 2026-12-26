@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Light installation studio</title>
+<meta name="claude:search" content="A live 3D studio for laser-cut light installations. Load a panel design, choose a form, bulb, wattage and colors, and walk through a gallery as the shadows, bounced color and floor reflections change. Dark full-screen room view with a control panel. Also called a shadow lantern simulator or gallery lighting modeler.">
+<meta name="description" content="Design laser-cut light installations in 3D. Load a panel design, choose the bulb and colors, and walk around the room as the shadows change.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Josefin+Sans:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#110e10;--pane:#1c171a;--line:#3b3237;--ink:#f6eff0;--dim:#bdb0b4;--hot:#35c4bb;--ink2:#06201f}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:minmax(0,1fr);overflow:clip}
+#stage{position:relative;overflow:hidden;background:#000;height:100%}
+#view{width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-3px}
+#view:active{cursor:grabbing}
+h1{font:600 22px/1.1 "Josefin Sans",Futura,sans-serif;margin:0}
+button,select,input,.file{font:inherit;color:inherit}
+button,.file{position:relative;background:#2a2327;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:hover,.file:hover{background:#392f34}
+button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--hot);color:var(--ink2);border-color:var(--hot);font-weight:600}
+:focus-visible,.file:focus-within{outline:2px solid var(--hot);outline-offset:2px}
+#pane{background:var(--pane);display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100%}
+#pane header{padding:18px 18px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#pane header div{display:flex;gap:6px}
+#pane header button{width:44px;padding:0}
+#tabs{display:grid;grid-template-columns:repeat(5,1fr);padding:0 10px;border-bottom:1px solid var(--line)}
+#tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:0;color:var(--dim)}
+#tabs button[aria-selected=true]{color:var(--ink);border-color:var(--hot);font-weight:600}
+#body{overflow-y:auto;padding:18px}
+section{display:grid;gap:16px}
+#foot{padding:12px 18px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row{display:grid;gap:4px}
+.row>span,.lab{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+output{color:var(--dim);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--hot)}
+input[type=number],select{background:#110e10;border:1px solid var(--line);border-radius:6px;height:44px;padding:0 10px;width:100%}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--hot);margin:0}
+.check{display:flex;gap:10px;align-items:center;min-height:44px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pats button{padding:0;aspect-ratio:1;overflow:hidden;background:#f6eff0;min-height:0}
+.pats img{width:100%;height:100%;display:block}
+.pats button[aria-pressed=true],#forms button[aria-pressed=true]{outline:3px solid var(--hot);outline-offset:1px}
+#forms{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+#forms button{padding:4px 0;flex-direction:column;font-size:13px;gap:2px;min-height:62px}
+#forms svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round}
+.sw{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sw label{display:flex;align-items:center;gap:10px;min-height:44px}
+input[type=color]{width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;flex:none}
+#pals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#pals button{flex-direction:column;padding:6px;font-size:13px;gap:5px}
+#pals i{display:flex;width:100%;height:20px;border-radius:3px;overflow:hidden}#pals b{flex:1}
+p{margin:0;color:var(--dim);font-size:14px}
+#warn{color:#ffb3a1}
+#read{position:absolute;left:0;bottom:0;right:0;display:flex;flex-wrap:wrap;gap:4px 24px;padding:36px 20px 14px;background:linear-gradient(transparent,#000c);pointer-events:none;font-size:14px}
+#read b{font:600 21px/1.2 "Josefin Sans",Futura,sans-serif;display:block}
+#pad{position:absolute;right:16px;top:16px;display:grid;grid-template-columns:repeat(3,44px);gap:4px}
+#pad button{padding:0;background:#0009;border-color:#fff3}
+#pad p{grid-column:1/-1;font-size:13px;line-height:1.3;color:var(--ink);text-align:right;text-shadow:0 1px 3px #000}
+@media(hover:none){#pad p{display:none}}
+#stick{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;pointer-events:none}
+#stick svg{display:block;fill:#fff;filter:drop-shadow(0 0 2px #000)}#stick circle{fill:#0004;stroke:#fff;stroke-width:2}
+#read button{pointer-events:auto;background:#0009;border-color:#fff3;font-size:14px;margin-left:auto}
+#info{position:absolute;left:20px;bottom:104px;width:min(480px,calc(100% - 40px));max-height:calc(100% - 124px);overflow-y:auto;background:var(--pane);border:1px solid var(--line);border-radius:6px;padding:18px}
+#info dl{margin:0 0 14px;font-size:15px}#info dt{font-weight:600}#info dd{margin:2px 0 12px;color:var(--dim)}
+#views{position:absolute;left:16px;top:16px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 190px)}
+#views button{background:#0009;border-color:#fff3;font-size:14px;padding:0 12px}
+#views button[aria-pressed=true]{border-color:var(--hot)}
+#vers{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#vers div{display:grid;gap:4px}
+#vers img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+#vers .pick{padding:0;overflow:hidden}
+#vers .del{min-height:44px;font-size:14px}
+#toast{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);background:var(--ink);color:#1c171a;padding:10px 16px;border-radius:6px;max-width:90%;text-align:center}
+#wait,#stop{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#000;text-align:center;padding:20px}#wait{pointer-events:none}#stop p{color:var(--ink);font-size:16px}
+#nogl{position:absolute;inset:0;display:grid;place-content:center;padding:30px;text-align:center}
+@media(max-width:820px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:46% minmax(0,1fr)}
+#pane header{padding:10px 16px 4px}#foot{padding:8px 16px}#read{gap:2px 16px;padding:26px 14px 8px;font-size:13px}#read b{font-size:17px}
+#pad{right:8px;top:8px}#pad p{display:none}#info{left:8px;bottom:8px;width:calc(100% - 16px);max-height:calc(100% - 16px);z-index:1}#views{left:8px;top:8px;max-width:calc(100% - 164px);flex-wrap:nowrap;overflow-x:auto}#views button{flex:none}}
+</style></head><body>
+<main id="stage"><canvas id="view" tabindex="0" aria-label="3D gallery view. Drag to look, double-click to walk forward, hold the right mouse button or use the arrow keys to walk."></canvas>
+<div id="views"></div>
+<div id="pad"><span></span><button data-w="f" aria-label="Walk forward">↑</button><span></span><button data-w="l" aria-label="Step left">←</button><button data-w="b" aria-label="Walk back">↓</button><button data-w="r" aria-label="Step right">→</button><p>Double-click to walk forward. Or hold the right mouse button and push the mouse the way you want to go.</p></div>
+<div id="stick" hidden aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><path d="M32 3l8 11H24z"/></svg></div>
+<div id="read" aria-live="off"></div><div id="info" role="region" aria-label="What the numbers mean" hidden><dl id="means"></dl><button id="shut">Close</button></div><div id="toast" role="status" hidden></div><div id="wait" role="status">Preparing the 3D view…</div><div id="stop" hidden><p>The 3D view stopped on this computer. If starting it again doesn't work, quit the app completely and reopen it.</p><button id="again" class="main">Start it again</button></div><div id="nogl" hidden>The 3D view could not start. Quit this app or browser completely, open it again, and come back to this page. If that doesn't help, try another browser, such as Chrome or Edge.</div></main>
+<aside id="pane"><header><h1>Light installation studio</h1><div><button id="undo" aria-label="Undo" title="Undo">↶</button><button id="redo" aria-label="Redo" title="Redo">↷</button></div></header>
+<div id="tabs" role="tablist"></div><div id="body"></div>
+<div id="foot"><button id="keep">Keep version</button><button id="still" class="main">Save 4K still</button></div></aside>
+<script type="x-shader" id="fs">#version 300 es
+precision highp float;precision highp int;precision highp sampler2D;
+uniform vec3 room,camP,camR,camU,camF;uniform vec2 res;uniform float tanF;uniform int frame,first,spp,ns;uniform float wt,pre;
+uniform int nf;uniform vec3 fo[8],fu[8],fv[8],fn[8];uniform vec3 fe[40];uniform vec4 fm[8];uniform float frameW,rep;
+uniform int nl;uniform vec3 lp[4],ld[4];uniform float lr,li,cosO;uniform vec3 lc;uniform float showB,bClamp;
+uniform vec3 colW[6],outer,inner;uniform float gloss,finish;uniform int people;uniform vec3 pp[2];uniform vec4 wire;
+uniform sampler2D mask,prev,lm;out vec4 o;
+const float TL=40.; // bounced-light map: one 40x40 tile per room surface, then two per panel face (outside, inside)
+uint s;float R(){s=s*747796405u+2891336453u;uint w=((s>>((s>>28u)+4u))^s)*277803737u;return float((w>>22u)^w)/4294967296.;}
+vec3 ball(){float z=R()*2.-1.,a=R()*6.2831853,r=sqrt(max(0.,1.-z*z));return vec3(r*cos(a),r*sin(a),z);}
+float cap(vec3 ro,vec3 rd,vec3 a,vec3 b,float r){vec3 ba=b-a,oa=ro-a;float bb=dot(ba,ba),bd=dot(ba,rd),bo=dot(ba,oa),ro2=dot(rd,oa),oo=dot(oa,oa);
+ float A=bb-bd*bd,B=bb*ro2-bo*bd,C=bb*oo-bo*bo-r*r*bb,h=B*B-A*C;if(h<0.)return -1.;float t=(-B-sqrt(h))/max(A,1e-9),y=bo+t*bd;
+ if(y>0.&&y<bb)return t;vec3 oc=y<=0.?oa:ro-b;B=dot(rd,oc);C=dot(oc,oc)-r*r;h=B*B-C;return h>0.?-B-sqrt(h):-1.;}
+float sph(vec3 ro,vec3 rd,vec3 c,float r){vec3 q=ro-c;float b=dot(q,rd),h=b*b-dot(q,q)+r*r;return h<0.?-1.:-b-sqrt(h);}
+int face(vec3 ro,vec3 rd,inout float best,bool any){int k=-1;for(int i=0;i<nf;i++){float dn=dot(rd,fn[i]);if(abs(dn)<1e-6)continue;
+ float t=dot(fo[i]-ro,fn[i])/dn;if(t<1e-3||t>=best)continue;vec3 p=ro+rd*t-fo[i];vec2 q=vec2(dot(p,fu[i]),dot(p,fv[i]));float d=1e3;
+ for(int e=0;e<5;e++){vec3 E=fe[i*5+e];d=min(d,E.x*q.x+E.y*q.y+E.z);}if(d<0.)continue;
+ if(d>frameW){vec2 u=(q-fm[i].xy)/fm[i].zw+.5;if(textureLod(mask,fract(u*rep),0.).r<.5)continue;}
+ best=t;k=i;if(any)return k;}return k;}
+void person(vec3 ro,vec3 rd,vec3 c,inout float best,inout vec3 n,inout bool hit){
+ vec3 up=vec3(0.,1.,0.);if(cap(ro,rd,c+up*.35,c+up*1.4,.36)<0.&&length((ro-c-up*.9)*vec3(1.,.5,1.))>.6)return;
+ vec3 A[4],B[4];float r[4];A[0]=c+vec3(-.09,.09,0.);B[0]=c+vec3(-.09,.85,0.);r[0]=.085;A[1]=c+vec3(.09,.09,.05);B[1]=c+vec3(.08,.85,0.);r[1]=.085;
+ A[2]=c+vec3(0.,.92,0.);B[2]=c+vec3(0.,1.32,0.);r[2]=.175;A[3]=c+vec3(0.,1.58,0.);B[3]=c+vec3(0.,1.62,0.);r[3]=.095;
+ for(int i=0;i<4;i++){float t=cap(ro,rd,A[i],B[i],r[i]);if(t>1e-3&&t<best){best=t;hit=true;vec3 p=ro+rd*t;n=normalize(p-A[i]-(B[i]-A[i])*clamp(dot(p-A[i],B[i]-A[i])/dot(B[i]-A[i],B[i]-A[i]),0.,1.));}}}
+// Share of light that gets through the panels along one ray. w is how fast the ray's own patch of the bulb widens with distance.
+// The pattern is averaged over that patch, so a soft shadow edge comes out smooth instead of as scattered dots.
+float through(vec3 ro,vec3 rd,float mx,float w){float T=1.;for(int i=0;i<nf;i++){float dn=dot(rd,fn[i]);if(abs(dn)<1e-6)continue;
+ float t=dot(fo[i]-ro,fn[i])/dn;if(t<1e-3||t>=mx)continue;vec3 p=ro+rd*t-fo[i];vec2 q=vec2(dot(p,fu[i]),dot(p,fv[i]));float d=1e3,g=max(w*t,1e-5);
+ for(int e=0;e<5;e++){vec3 E=fe[i*5+e];d=min(d,E.x*q.x+E.y*q.y+E.z);}
+ float edge=nf==1?smoothstep(-g,g,d):step(0.,d);if(edge<=0.)continue;
+ float lod=log2(max(1.,2.*g*rep/fm[i].z*float(textureSize(mask,0).x))),m=textureLod(mask,((q-fm[i].xy)/fm[i].zw+.5)*rep,lod).r;
+ m=clamp((m-.5)*mix(8.,1.,min(lod,1.))+.5,0.,1.);T*=1.-edge*(1.-(1.-m)*smoothstep(frameW-g,frameW+g,d));if(T<.002)return 0.;}
+ bool h=false;vec3 n;float b=mx;for(int i=0;i<people;i++)person(ro,rd,pp[i],b,n,h);return h?0.:T;}
+// Sample k of c spread evenly over the bulb, turned by rot.
+vec3 light(int i,vec3 p,vec3 n,int k,int c0,float rot){vec3 d=lp[i]-p;vec3 L=normalize(d),a=normalize(abs(L.y)<.9?cross(L,vec3(0.,1.,0.)):cross(L,vec3(1.,0.,0.))),b=cross(L,a);
+ float N=float(c0),r=lr*sqrt((float(k)+mix(R(),.5,pre))/N)*mix(1.,sqrt(1.-1./N),pre),q=rot+float(k)*2.3999632;d+=a*r*cos(q)+b*r*sin(q);float D=length(d);L=d/D;float c=dot(n,L);if(c<=0.)return vec3(0.);
+ float sp=cosO<-1.?1.:smoothstep(cosO-.06,cosO+.06,dot(-L,ld[i]));if(sp<=0.)return vec3(0.);sp*=through(p+n*2e-3,L,D-1e-3,pre*lr/(D*sqrt(N)));return lc*li*sp*c/(D*D*3.14159265);}
+struct Hit{float t;vec3 n,al;float g,mir;int tile;vec2 uv;};
+Hit hit(vec3 ro,vec3 rd){Hit H;vec3 h=vec3(room.x/2.,room.y,room.z/2.),lo=vec3(-h.x,0.,-h.z),iv=1./rd,t3=max((lo-ro)*iv,(h-ro)*iv);float t=min(min(t3.x,t3.y),t3.z);int m;vec3 n;
+ vec3 q=(ro+rd*t-lo)/room;
+ if(t==t3.x){m=rd.x<0.?0:1;n=vec3(-sign(rd.x),0.,0.);H.uv=q.zy;}else if(t==t3.y){m=rd.y<0.?4:5;n=vec3(0.,-sign(rd.y),0.);H.uv=q.xz;}else{m=rd.z<0.?2:3;n=vec3(0.,0.,-sign(rd.z));H.uv=q.xy;}
+ H.al=colW[m];H.g=m==4?gloss:0.;H.mir=0.;H.tile=m;
+ int k=face(ro,rd,t,false);if(k>=0){n=fn[k];bool ins=dot(rd,n)>0.;if(ins)n=-n;H.al=ins?inner:outer;H.g=finish>.5?.9:.15;H.mir=finish>1.5?.88:0.;
+  vec3 p=ro+rd*t-fo[k];H.uv=(vec2(dot(p,fu[k]),dot(p,fv[k]))-fm[k].xy)/(fm[k].z+2.*frameW)+.5;H.tile=6+k*2+(ins?1:0);}
+ bool ph=false;for(int i=0;i<people;i++)person(ro,rd,pp[i],t,n,ph);if(ph){H.al=vec3(.05,.045,.05);H.g=0.;H.mir=0.;H.tile=n.y>0.?5:4;H.uv=(ro+rd*t-lo).xz/room.xz;}
+ H.t=t;H.n=n;return H;}
+float fres(Hit H,vec3 rd){return H.mir>0.?H.mir:(.04+.96*pow(1.-abs(dot(H.n,rd)),5.))*H.g;}
+vec3 glossy(Hit H,vec3 rd){return normalize(reflect(rd,H.n)+ball()*(H.tile==4?mix(.25,.01,H.g):.03));}
+#ifdef BOUNCE
+// Light arriving at one point of a surface after at least one bounce. It does not depend on where the visitor stands.
+vec3 gather(vec3 ro,vec3 n){vec3 col=vec3(0.),th=vec3(1.),rd=normalize(n+ball()*.999);
+ for(int b=0;b<4;b++){Hit H=hit(ro,rd);vec3 p=ro+rd*H.t+H.n*2e-3;
+  if(R()<fres(H,rd)){rd=glossy(H,rd);if(dot(rd,H.n)<=0.)return col;if(H.mir>0.)th*=mix(vec3(.82),H.al,.35);ro=p;continue;}
+  th*=H.al;int i=min(int(R()*float(nl)),nl-1);col+=th*light(i,p,H.n,0,1,R()*6.2831853)*float(nl);rd=normalize(H.n+ball()*.999);ro=p;}
+ return col;}
+void main(){ivec2 g=ivec2(gl_FragCoord.xy);int tile=g.x/40+(g.y/40)*8;if(tile>=6+2*nf){o=vec4(0.,0.,0.,1.);return;}
+ s=uint(g.x)*1973u+uint(g.y)*9277u+uint(frame)*26699u+1u;R();R();s^=uint(g.y)*7919u;R();
+ vec2 c=vec2(float(g.x%40),float(g.y%40));vec3 sum=vec3(0.),h=vec3(room.x/2.,room.y,room.z/2.);
+ for(int i=0;i<spp;i++){vec2 u=(c+vec2(R(),R()))/TL;vec3 p,n;
+  if(tile==0){p=vec3(-h.x,u.y*h.y,(u.x-.5)*room.z);n=vec3(1.,0.,0.);}else if(tile==1){p=vec3(h.x,u.y*h.y,(u.x-.5)*room.z);n=vec3(-1.,0.,0.);}
+  else if(tile==2){p=vec3((u.x-.5)*room.x,u.y*h.y,-h.z);n=vec3(0.,0.,1.);}else if(tile==3){p=vec3((u.x-.5)*room.x,u.y*h.y,h.z);n=vec3(0.,0.,-1.);}
+  else if(tile==4){p=vec3((u.x-.5)*room.x,0.,(u.y-.5)*room.z);n=vec3(0.,1.,0.);}else if(tile==5){p=vec3((u.x-.5)*room.x,h.y,(u.y-.5)*room.z);n=vec3(0.,-1.,0.);}
+  else{int k=(tile-6)/2;vec2 q=(u-.5)*(fm[k].z+2.*frameW)+fm[k].xy;p=fo[k]+fu[k]*q.x+fv[k]*q.y;n=(tile%2)==1?-fn[k]:fn[k];}
+  vec3 v=gather(p+n*2e-3,n);if(!(dot(v,v)<1e12))v=vec3(0.);sum+=v;}
+ sum/=float(spp);if(first==0)sum=mix(texelFetch(prev,g,0).rgb,sum,wt);o=vec4(sum,1.);}
+#else
+vec3 bounced(int tile,vec2 uv){vec2 q=clamp(uv*TL-.5,vec2(0.),vec2(38.999)),f=fract(q);ivec2 a=ivec2(q)+ivec2(tile%8,tile/8)*40;
+ return mix(mix(texelFetch(lm,a,0).rgb,texelFetch(lm,a+ivec2(1,0),0).rgb,f.x),mix(texelFetch(lm,a+ivec2(0,1),0).rgb,texelFetch(lm,a+ivec2(1,1),0).rgb,f.x),f.y);}
+// What the visitor sees: direct light, the stored bounced light, and up to two mirror-like reflections, all added every time.
+vec3 view(vec3 ro,vec3 rd,int si,float rot){vec3 col=vec3(0.),th=vec3(1.),h=vec3(room.x/2.,room.y,room.z/2.),lo=vec3(-h.x,0.,-h.z),iv=1./rd,t1=(lo-ro)*iv,t2=(h-ro)*iv,mn=min(t1,t2),mx=max(t1,t2);
+ float cl=1e9;float ten=max(max(mn.x,mn.y),mn.z),tex=min(min(mx.x,mx.y),mx.z);if(tex<max(ten,0.))return col;if(ten>0.)ro+=rd*(ten+1e-3);
+ for(int b=0;b<3;b++){Hit H=hit(ro,rd);
+  if(wire.w>0.){float w=cap(ro,rd,wire.xyz,vec3(wire.x,room.y,wire.z),.007);if(w>0.&&w<H.t)return col;}
+  if(showB>0.){float w=sph(ro,rd,lp[0],max(lr,.012));if(w>1e-3&&w<H.t)return col+th*lc*min(li/(3.14159*lr*lr),min(bClamp,cl));}
+  vec3 p=ro+rd*H.t+H.n*2e-3,e=vec3(0.);int m=b==0?ns:1,c=nl*m;for(int j=0;j<16;j++){if(j>=c)break;e+=light(j%nl,p,H.n,b==0?si*ns+j/nl:0,b==0?spp*ns:1,rot);}
+  float f=fres(H,rd);col+=th*min((1.-f)*H.al*(e/float(m)+bounced(H.tile,H.uv)),vec3(cl));
+  th*=f;if(H.mir>0.)th*=mix(vec3(.82),H.al,.35);if(max(th.r,max(th.g,th.b))<.003)break;rd=glossy(H,rd);if(dot(rd,H.n)<=0.)break;if(H.tile==4)cl=min(cl,bClamp*mix(.12,1.,H.g*H.g*H.g));ro=p;}
+ return col;}
+void main(){s=uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(frame)*26699u+1u;R();R();s^=uint(gl_FragCoord.y)*7919u;R();vec3 c=vec3(0.);float rot=R()*6.2831853;
+ for(int i=0;i<spp;i++){vec2 q=(gl_FragCoord.xy+vec2(R(),R())-.5*res-.5)/res.y*2.*tanF;vec3 v=view(camP,normalize(camF+camR*q.x+camU*q.y),i,rot);if(!(dot(v,v)<1e12))v=vec3(0.);c+=min(v,vec3(bClamp));}
+ c/=float(spp);if(first==0)c=mix(texelFetch(prev,ivec2(gl_FragCoord.xy),0).rgb,c,wt);o=vec4(c,1.);}
+#endif
+</script>
+<script type="x-shader" id="bs">#version 300 es
+precision highp float;uniform sampler2D t;uniform float sg;out vec4 o; // smooths the bounced-light map inside each tile
+void main(){ivec2 g=ivec2(gl_FragCoord.xy),a=(g/40)*40,b=a+39;vec3 c=vec3(0.);float w=0.;for(int y=-5;y<=5;y++)for(int x=-5;x<=5;x++){ivec2 q=g+ivec2(x,y);if(q.x<a.x||q.y<a.y||q.x>b.x||q.y>b.y)continue;
+ float k=exp(-float(x*x+y*y)/(2.*sg*sg));c+=texelFetch(t,q,0).rgb*k;w+=k;}o=vec4(c/w,1.);}
+</script>
+<script type="x-shader" id="ds">#version 300 es
+precision highp float;uniform sampler2D t;uniform vec2 res;uniform float ex,clean;out vec4 o;
+vec3 at(ivec2 p){return texelFetch(t,clamp(p,ivec2(0),textureSize(t,0)-1),0).rgb;}
+// One picture point. While moving, a point brighter or darker than all four neighbors is pulled back to them, before blending.
+vec3 P(ivec2 p){vec3 c=at(p);if(clean>0.){vec3 a=at(p+ivec2(1,0)),b=at(p-ivec2(1,0)),d=at(p+ivec2(0,1)),e=at(p-ivec2(0,1));c=clamp(c,min(min(a,b),min(d,e)),max(max(a,b),max(d,e)));}return c;}
+void main(){vec2 q=gl_FragCoord.xy/res*vec2(textureSize(t,0))-.5,f=fract(q);ivec2 i=ivec2(floor(q));
+ vec3 c=mix(mix(P(i),P(i+ivec2(1,0)),f.x),mix(P(i+ivec2(0,1)),P(i+ivec2(1,1)),f.x),f.y);c*=ex;float x=min(c.r,min(c.g,c.b));c-=x<.08?x-6.25*x*x:.04;float p=max(c.r,max(c.g,c.b)),st=.76;
+ if(p>=st){float d=1.-st,q=1.-d*d/(p+d-st);c*=q/p;c=mix(c,vec3(q),1.-1./(.15*(p-q)+1.));}
+ c=mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));o=vec4(c,1.);}
+</script>
+<script src="panels.js"></script><script src="design.js"></script><script src="studio.js"></script>
+</body></html>

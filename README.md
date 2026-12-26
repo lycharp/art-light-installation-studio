@@ -1,0 +1,40 @@
+# Light installation studio
+
+A live 3D studio for laser-cut light installations. Load a panel design, choose the bulb and colors, and walk around the room as the shadows, bounced color and floor reflections change.
+
+![A cube with the garden medallion panel, lit from inside](preview.jpg)
+
+## Use it
+
+Open `index.html` through a web server, or use the GitHub Pages site for this repository. It needs a browser with WebGL2, such as a current Chrome, Edge, Firefox or Safari.
+
+- **Look:** drag with the left mouse button.
+- **Walk:** double-click to go forward, or hold the right mouse button and push the mouse the way you want to go. The arrow keys work too.
+- **Walk around the art:** the button at the top circles the piece for you.
+- **Panel designs:** one face of the piece, drawn flat. Black is metal, white is cut away. SVG, DXF, PNG and JPG files work.
+
+Designs you load and versions you keep stay in your browser. Nothing is uploaded.
+
+## Run it on your computer
+
+```
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000. There is nothing to install or build.
+
+## Files
+
+| File | What it holds |
+| --- | --- |
+| `index.html` | The page, its styles, and the WebGL2 shaders that trace the light |
+| `studio.js` | Scene geometry, drawing, walking, controls, and 4K stills |
+| `design.js` | Built-in patterns, file loading, and checks for loose pieces and thin lines |
+| `panels.js` | The sample panels as data, written by `panels/make_panels.py` |
+| `panels/` | The sample panels as SVG files, and the script that draws them |
+
+To redraw the samples, run `python3 make_panels.py` inside `panels/`. It needs `numpy` and `shapely`.
+
+## What it doesn't model yet
+
+Refraction through clear materials, light thrown onto walls by mirrored steel, panel thickness, and a different design on each face.
