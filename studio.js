@@ -11,7 +11,7 @@ const FORMS = {
 const PALS = [['Blue and saffron', '#1b4fa8', '#1b4fa8', '#a8200f', '#ffffff', '#d08a12', '#ffffff', '#5a4b3f', '#e6e3dd'], ['Black and white', '#0d0d0e', '#0d0d0e', '#eeeae4', '#eeeae4', '#eeeae4', '#eeeae4', '#3c322b', '#eeeae4'], ['White and red', '#f1ece6', '#f1ece6', '#b3130f', '#b3130f', '#b3130f', '#b3130f', '#57483d', '#eeeae4'],
   ['Red and leaf', '#a5130f', '#a5130f', '#7d9a14', '#eeeae4', '#7d9a14', '#eeeae4', '#6e6256', '#eeeae4'], ['Turquoise', '#0a8f97', '#0a8f97', '#0a6a78', '#0a6a78', '#eeeae4', '#eeeae4', '#6b4d30', '#eeeae4'], ['Black in violet', '#0d0d0e', '#2b2140', '#5b3b8c', '#5b3b8c', '#d9a514', '#5b3b8c', '#4a3d36', '#e6e3dd']];
 const PK = ['outer', 'inner', 'left', 'right', 'back', 'front', 'floor', 'ceil'];
-const DEF = { form: 'cube', size: 60, hang: 30, turn: 24, tilt: 45, stand: 24, design: 'c1', upload: '', rect: null, upName: '', mode: 'auto', swap: false, rep: 1, frame: 2,
+const DEF = { form: 'cube', size: 60, hang: 30, turn: 24, tilt: 45, stand: 24, design: 'c1', upload: '', rect: null, upName: '', mode: 'auto', swap: false, rep: 1, frame: 2, wb: .6,
   bulb: 'halogen', watts: 300, lumens: 6000, src: 12, kelvin: 2900, dim: 100, lift: 0, lamps: 4, spread: 60, ldist: 84, ev: 0, w: 34, d: 32, h: 15, gloss: 55, finish: 1, people: 1, fov: 68 };
 PK.forEach((k, i) => DEF[k] = PALS[0][i + 1]);
 let S = { ...DEF, ...(store.get('studio') || {}) }, cam = store.get('studio-cam') || null, versions = store.get('studio-versions') || [], tab = 'Panel', hist = [JSON.stringify(S)], hi = 0, info = { line: .02, open: .5, loose: 0 }, skipped = [];
@@ -51,6 +51,8 @@ function build() {
   return { faces, L, dir, I, K, cosO, W, D, H, wire, cy, mag, blur, line, shadow: line * mag, lux: I / far / far, far, s };
 }
 const lin = h => [1, 3, 5].map(i => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return .92 * (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); });
+// White balance: how far the picture adapts to the bulb's color. 0 = not at all, 1 = fully. Brightness stays the same.
+function balance() { const L = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2], a = kelvin(G.K), g = a.map(v => Math.pow(Math.max(v, .02), -S.wb)), k = L(a) / L(a.map((v, i) => v * g[i])); return g.map(v => v * k); }
 function kelvin(K) { const f = K => { const t = K / 100, c = v => Math.max(0, Math.min(255, v)); return [t <= 66 ? 255 : c(329.7 * Math.pow(t - 60, -.1332)), t <= 66 ? c(99.47 * Math.log(t) - 161.12) : c(288.1 * Math.pow(t - 60, -.0755)), t >= 66 ? 255 : t <= 19 ? 0 : c(138.52 * Math.log(t - 10) - 305.04)].map(v => (v / 255) ** 2.2); };
   const a = f(K), w = f(3700), r = a.map((x, i) => x / w[i]), l = .2126 * r[0] + .7152 * r[1] + .0722 * r[2]; return r.map(x => x / l); } // camera balanced to 3700 K, equal brightness
 
@@ -95,7 +97,7 @@ function pass(pr, T, spp, ns, wt, y, h) { // refine rows y..y+h of a target
   gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y, T.w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
   if (y + h >= T.h) { [T.a, T.b] = [T.b, T.a]; T.n++; }
 }
-function present(T, fb, w, h, clean = 0) { gl.useProgram(show.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.a.t); gl.uniform1i(show.u('t'), 0); gl.uniform2f(show.u('res'), w, h); gl.uniform2f(show.u('sz'), T.w, T.h); gl.uniform1f(show.u('ex'), exposure()); gl.uniform1f(show.u('clean'), clean); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+function present(T, fb, w, h, clean = 0) { gl.useProgram(show.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.a.t); gl.uniform1i(show.u('t'), 0); gl.uniform2f(show.u('res'), w, h); gl.uniform2f(show.u('sz'), T.w, T.h); gl.uniform3fv(show.u('wb'), balance()); gl.uniform1f(show.u('ex'), exposure()); gl.uniform1f(show.u('clean'), clean); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 
 let movedAt = 0, last = 0, exporting = false, keys = new Set(), raf = 0;
 const MAX = 500;
@@ -106,7 +108,7 @@ function touch() { dirty = true; movedAt = performance.now(); }
 function band(pr, T, n, spp = 1, ns = 1, wt = 1 / (T.n + 1)) { T.row = T.row || 0; const h = Math.max(1, Math.min(T.h - T.row, Math.floor(n / T.w / spp))); pass(pr, T, spp, ns, wt, T.row, h); T.row += h; if (T.row >= T.h) { T.row = 0; return h * T.w * spp; } return -h * T.w * spp; } // negative while a pass is unfinished
 // Bounced light is stored on the surfaces, so walking around costs nothing and adds no grain. It is refreshed only when the design changes.
 let lmKey = '', lmAge = 0; const LM = [320, 120], LMMAX = 500;
-const sceneKey = () => maskKey + JSON.stringify({ ...S, upload: 0, ev: 0, fov: 0, upName: 0 });
+const sceneKey = () => maskKey + JSON.stringify({ ...S, upload: 0, wb: 0, ev: 0, fov: 0, upName: 0 });
 function bounceStep(n) { if (lmAge >= LMMAX) return 0; const spp = Math.max(1, Math.min(12, Math.floor(n / (LM[0] * LM[1])))); const wt = !lmT.n ? 1 : lmT.n === lmAge ? 1 / (lmT.n + 1) : lmAge < 40 ? .1 : 1 / (lmAge - 20); const d = band(bounce, lmT, n, spp, 1, wt); if (d > 0) { lmAge++; lmSum = lmAge === 1 && lmT.n > 1 ? 400 : lmSum + spp; smooth(); } return Math.abs(d); }
 function smooth() { gl.useProgram(blur.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lmT.a.t); gl.uniform1i(blur.u('t'), 0); gl.uniform1f(blur.u('sg'), Math.max(.8, Math.min(2.6, 2.6 * Math.sqrt(150 / lmSum)))); gl.bindFramebuffer(gl.FRAMEBUFFER, lmS.a.f); gl.viewport(0, 0, ...LM); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 const settled = () => lmAge >= 45;
@@ -218,7 +220,8 @@ const TABS = {
    ${r('ev', 'Camera exposure', -4, 6, .5)}<p>Exposure changes the picture, not the room. Leave it alone when comparing wattages.</p>`,
   Color: () => `<div id="pals">${PALS.map((p, i) => `<button data-pal="${i}"><i aria-hidden="true">${[1, 3, 5, 4, 7].map(j => `<b style="background:${p[j]}"></b>`).join('')}</i>${p[0]}</button>`).join('')}</div>
    ${copyBar()}<div class="sw">${Object.entries(SURF).map(([k, l]) => color(k, l)).join('')}</div>
-   <label class="row"><span>Panel finish</span><select id="finish" data-k="finish">${opt({ 0: 'Matte', 1: 'Gloss lacquer', 2: 'Mirror steel' }, S.finish)}</select></label>`,
+   <label class="row"><span>Panel finish</span><select id="finish" data-k="finish">${opt({ 0: 'Matte', 1: 'Gloss lacquer', 2: 'Mirror steel' }, S.finish)}</select></label>
+   <label class="row"><span>White balance</span><select id="wb" data-k="wb">${opt({ .6: 'Like your eyes adjusting', 0: 'Warm, no adjusting', 1: 'Fully matched to the bulb' }, S.wb)}</select></label><p>White balance changes the picture, not the light in the room.</p>`,
   Room: () => `${r('w', 'Width', 10, 80, 1)}${r('d', 'Depth', 10, 80, 1)}${r('h', 'Ceiling height', 8, 30, .5)}${r('gloss', 'Floor shine', 0, 100, 5)}<label class="row"><span>Visitors</span><select id="people" data-k="people">${opt({ 0: 'None', 1: 'One', 2: 'Two' }, S.people)}</select></label>${r('fov', 'Lens width', 40, 100, 1)}`,
   Versions: () => `${versions.length ? `<div id="vers">${versions.map((v, i) => `<div><button class="pick" data-ver="${i}" aria-label="Open version ${i + 1}"><img src="${/^data:image\//.test(v.img) ? esc(v.img) : ''}" alt=""></button><button class="del" data-del="${i}">Remove</button></div>`).join('')}</div>` : '<p>Keep a version to compare ideas. Opening one changes the design but leaves you standing in the same spot.</p>'}
    <div class="two"><button id="save">Save scene file</button><label class="file">Open scene<input type="file" id="open" accept=".json" style="position:absolute;width:1px;height:1px;opacity:0"></label></div><p>Versions are kept in this browser only. Save a scene file to move one to another computer or send it to someone.</p><button id="reset">Start over</button>`,
@@ -257,7 +260,7 @@ function explain(open) { $('#info').hidden = !open; $('#ask')?.setAttribute('ari
 $('#read').onclick = e => { if (e.target.closest('#ask')) explain($('#info').hidden); }; $('#shut').onclick = () => explain(false); $('#info').onkeydown = e => { if (e.key === 'Escape') explain(false); };
 addEventListener('keydown', e => { if (e.key === 'Escape') endTour(); });
 addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && e.target.type !== 'number') { e.preventDefault(); step(e.shiftKey ? 1 : -1); } });
-const NUM = new Set(['people', 'finish']);
+const NUM = new Set(['people', 'finish', 'wb']);
 function change(e, commit) { const el = e.target, k = el.dataset.k; if (!k) return; let v = el.type === 'checkbox' ? el.checked : el.type === 'range' || NUM.has(k) ? +el.value : el.value;
   if (el.type === 'number') { v = +el.value; if (!(v > 0)) { if (commit) el.value = S[k]; return; } v = Math.min(+el.max, Math.max(+el.min, v)); if (commit) el.value = v; }
   S[k] = v; if (k === 'watts') { S.lumens = Math.round(v * BULBS[S.bulb][1]); $('#lumens').value = S.lumens; }
@@ -268,7 +271,7 @@ $('#body').addEventListener('change', async e => { const f = e.target.files?.[0]
   if (e.target.id === 'open') { try { const j = JSON.parse(await f.text()); if (!FORMS[j.form]) throw 0; S = clean(j); await apply(); drawBody(); toast('Scene opened.'); } catch { toast('That is not a scene file from this studio.'); } return; }
   try { if (f.size > 30e6) throw Error('That file is over 30 MB. Export a simpler version.'); const d = await Design.read(f); skipped = d.skipped; Object.assign(S, { design: 'file', upload: d.canvas.toDataURL('image/png'), rect: d.canvas.rect, upName: f.name.slice(0, 40), mode: d.mode, swap: false, frame: 0 }); await apply(); drawBody(true); toast('Design loaded on every face, edge to edge. Add a solid border if yours has none.'); } catch (x) { toast(x.message || 'That file could not be read.'); } });
 function clean(j) { const s = { ...DEF }; for (const k in DEF) { const v = j[k]; if (k === 'rect') { if (Array.isArray(v) && v.length === 4 && v.every(Number.isFinite)) s.rect = v; } else if (typeof v === typeof DEF[k] && (typeof v !== 'number' || Number.isFinite(v))) s[k] = v; }
-  for (const k of PK) if (!/^#[0-9a-f]{6}$/i.test(s[k])) s[k] = DEF[k]; if (!BULBS[s.bulb]) s.bulb = 'halogen'; if (!/^data:image\/png;base64,/.test(s.upload)) s.upload = ''; if (s.design === 'file' ? !s.upload : !Design.names[s.design]) s.design = 'star'; if (!Design.fits(s.design, s.form)) s.design = 'c1'; s.people = Math.max(0, Math.min(2, s.people | 0)); s.lamps = Math.max(1, Math.min(4, s.lamps | 0)); return s; }
+  for (const k of PK) if (!/^#[0-9a-f]{6}$/i.test(s[k])) s[k] = DEF[k]; if (!BULBS[s.bulb]) s.bulb = 'halogen'; if (!/^data:image\/png;base64,/.test(s.upload)) s.upload = ''; if (s.design === 'file' ? !s.upload : !Design.names[s.design]) s.design = 'star'; if (!Design.fits(s.design, s.form)) s.design = 'c1'; s.people = Math.max(0, Math.min(2, s.people | 0)); s.wb = Math.max(0, Math.min(1, s.wb)); s.lamps = Math.max(1, Math.min(4, s.lamps | 0)); return s; }
 $('#body').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.sample) return sampleFile(d.sample);
   if (d.copy) { copied = d.copy; drawBody(true); $('#copydone').focus({ preventScroll: true }); return; }
