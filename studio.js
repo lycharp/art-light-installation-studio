@@ -118,7 +118,7 @@ function frame(now) {
   if (!idle()) return;
   const still = now - movedAt > 180, share = settled() ? .8 : .5;
   // A started picture is always finished, or nothing would ever reach the screen while the visitor keeps moving.
-  if (dirty && !(lo && lo.row && lo.W === cv.width && lo.H === cv.height)) { prepare(); lo = fit(lo, scaleFor(px * share * 1.5, .25, 1), [gl.RGBA16F, gl.HALF_FLOAT]); lo.n = 0; lo.row = 0; lo.seed = (now | 0) % 9973; if (hiT) { hiT.n = 0; hiT.row = 0; } dirty = false; }
+  if (dirty && !(lo && lo.row && lo.W === cv.width && lo.H === cv.height)) { prepare(); lo = fit(lo, scaleFor(px * share * .7, .25, 1), [gl.RGBA16F, gl.HALF_FLOAT]); lo.n = 0; lo.row = 0; lo.seed = (now | 0) % 9973; if (hiT) { hiT.n = 0; hiT.row = 0; } dirty = false; }
   let used = bounceStep(settled() ? still ? px * .3 : px * .2 : px * .5);
   if (!lmT.n) return mark(used);
   if (!still || !settled() || lo.n < 6) { // moving, or light still settling
