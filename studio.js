@@ -88,7 +88,7 @@ function uniforms(pr) {
   const l3 = a => { const f = new Float32Array(12); a.forEach((x, i) => f.set(x, i * 3)); return f; };
   gl.uniform1i(u('nl'), G.L.length); gl.uniform3fv(u('lp'), l3(G.L)); gl.uniform3fv(u('ld'), l3(G.dir)); gl.uniform1f(u('lr'), S.src / 2000); gl.uniform1f(u('li'), G.I); gl.uniform1f(u('cosO'), G.cosO); gl.uniform3fv(u('lc'), kelvin(G.K)); gl.uniform1f(u('showB'), S.form === 'flat' ? 0 : 1); gl.uniform1f(u('bClamp'), 12 / exposure());
   const cw = new Float32Array(18);['left', 'right', 'back', 'front', 'floor', 'ceil'].forEach((k, i) => cw.set(lin(S[k]), i * 3)); gl.uniform3fv(u('colW'), cw); gl.uniform3fv(u('outer'), lin(S.outer)); gl.uniform3fv(u('inner'), lin(S.inner)); gl.uniform1f(u('gloss'), S.gloss / 100); gl.uniform1f(u('finish'), S.finish);
-  if (pr === trace) Visitors.send(gl, u, S.people, cam.out ? null : cam.p.filter((v, i) => i !== 1)); gl.uniform4fv(u('wire'), G.wire ? [...G.wire, 1] : [0, 0, 0, 0]);
+  if (pr === trace) Visitors.send(gl, u, S.people, cam.out ? null : [cam.p[0], cam.p[2], tour || filming ? 1.4 : .9]); gl.uniform4fv(u('wire'), G.wire ? [...G.wire, 1] : [0, 0, 0, 0]);
   gl.uniform1i(u('mask'), 0); gl.uniform1i(u('prev'), 1); gl.uniform1i(u('lm'), 2);
 }
 function pass(pr, T, spp, ns, wt, y, h) { // refine rows y..y+h of a target
@@ -164,10 +164,10 @@ function artCenter() { const n = G.faces.length, m = G.faces.map(f => V.a(f.o, V
 function stroll(t) {
   const c = artCenter(), flat = S.form === 'flat', half = S.size * IN / 2, near = (flat ? .6 : half * 1.42) + .5, hx = G.W / 2 - .45, hz = G.D / 2 - .45;
   if (flat) { const off = Math.atan2(Math.sin(tour.a - Math.PI / 2), Math.cos(tour.a - Math.PI / 2)); if (Math.abs(off) > .95) tour.dir = -Math.sign(off); }
-  // far enough back that the piece takes up about a quarter of the picture's height, inside the walls, and on the art's side of anyone standing (strolling visitors step aside instead)
+  // far enough back that the piece takes up about a quarter of the picture's height, inside the walls, and well behind anyone standing (strolling visitors step aside instead)
   let r = Math.max(half * 2.5, half / (.26 * Math.tan(S.fov * Math.PI / 360) * Math.min(1, cv.width / cv.height))); const ca = Math.cos(tour.a), sa = Math.sin(tour.a);
-  for (const [w, k] of [[(ca > 0 ? hx - c[0] : hx + c[0]), Math.abs(ca)], [(sa > 0 ? hz - c[2] : hz + c[2]), Math.abs(sa)]]) if (k > .01) r = Math.min(r, w / k);
-  if (S.crowd !== 'walk') for (const p of Visitors.walkers.slice(0, S.people)) { const x = p.x - c[0], z = p.z - c[2], R = Math.hypot(x, z), d = Math.abs(Math.atan2(Math.sin(Math.atan2(z, x) - tour.a), Math.cos(Math.atan2(z, x) - tour.a))); if (d * R < 1.8 && r > R - .8) r = R - .8 >= near ? R - .8 : Math.max(r, R + .8); }
+  let wall = 99; for (const [w, k] of [[(ca > 0 ? hx - c[0] : hx + c[0]), Math.abs(ca)], [(sa > 0 ? hz - c[2] : hz + c[2]), Math.abs(sa)]]) if (k > .01) wall = Math.min(wall, w / k); r = Math.min(r, wall);
+  if (S.crowd !== 'walk') for (const p of Visitors.walkers.slice(0, S.people)) { const x = p.x - c[0], z = p.z - c[2], R = Math.hypot(x, z), d = Math.abs(Math.atan2(Math.sin(Math.atan2(z, x) - tour.a), Math.cos(Math.atan2(z, x) - tour.a))); if (d * R < 1.8) r = Math.min(wall, Math.max(r, R + 1.6)); }
   r = Math.max(near, r); const ease = k => 1 - Math.exp(-t * k);
   tour.v += (tour.dir * .7 - tour.v) * ease(1.5); tour.r += Math.max(-1.2 * t, Math.min(1.2 * t, (r - tour.r) * ease(1.2))); tour.a += tour.v * t / Math.max(1, tour.r);
   cam.p[0] = c[0] + Math.cos(tour.a) * tour.r; cam.p[2] = c[2] + Math.sin(tour.a) * tour.r; clampCam();
@@ -355,7 +355,7 @@ function walkPath(n, longest) {
   return Array.from({ length: frames }, (_, i) => at(i));
 }
 const FPS = 30, CODECS = [['avc1.640028', 'avc'], ['avc1.4d0028', 'avc'], ['avc1.42e028', 'avc'], ['vp09.00.40.08', 'vp9']];
-async function film({ w = 1920, h = 1080, spp = 16, frames = 0, longest = 30, first = 0, still = false } = {}) {
+async function film({ w = 1920, h = 1080, spp = 12, frames = 0, longest = 30, first = 0, still = false } = {}) {
   let codec, conf; for (const c of CODECS) { conf = { codec: c[0], width: w, height: h, bitrate: 12e6, framerate: FPS, ...(c[1] === 'avc' ? { avc: { format: 'avc' } } : {}) }; try { if ((await VideoEncoder.isConfigSupported(conf)).supported) { codec = c[1]; break; } } catch { } }
   if (!codec) throw Error('codec');
   const btn = $('#film'), rest = ['#pane header', '#tabs', '#body', '#keep', '#link', '#still', '#views', '#pad', '#view', '#read'].map(q => $(q)), own = cam; let T, enc, bad = null, t0 = 0;

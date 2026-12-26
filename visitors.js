@@ -63,7 +63,7 @@ const Visitors = (() => {
   // Poses whoever moved and sends them to the graphics chip. Call only between pictures.
   function send(g, u, count, eye) { // someone right in front of the camera is left out of the picture, but still casts a shadow
     const n = cast ? Math.min(count, walkers.length) : 0; g.uniform1i(u('people'), n); ['pv', 'pb', 'pt', 'pu', 'pic'].forEach((k, i) => g.uniform1i(u(k), 3 + i)); if (!n) return;
-    if (!tex) setup(g); g.uniform3i(u('prow'), rows.v, rows.n, rows.t); g.uniform3fv(u('pp'), new Float32Array(walkers.slice(0, n).flatMap(w => [w.x, eye && Math.hypot(w.x - eye[0], w.z - eye[1]) < .9 ? 1 : 0, w.z]).concat(Array(12).fill(0)).slice(0, 12)));
+    if (!tex) setup(g); g.uniform3i(u('prow'), rows.v, rows.n, rows.t); g.uniform3fv(u('pp'), new Float32Array(walkers.slice(0, n).flatMap(w => [w.x, eye && Math.hypot(w.x - eye[0], w.z - eye[1]) < eye[2] ? 1 : 0, w.z]).concat(Array(12).fill(0)).slice(0, 12)));
     walkers.slice(0, n).forEach((w, k) => { const c = cast[k], key = [w.x, w.z, w.yaw, w.w, w.phase, w.idle].join(); if (key === c.shown) return; c.shown = key; pose(k, w); g.activeTexture(g.TEXTURE7); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
       g.bindTexture(g.TEXTURE_2D, tex.v); g.texSubImage2D(g.TEXTURE_2D, 0, 0, k * rows.v, WIDE, rows.v, g.RGBA, g.FLOAT, c.V); g.bindTexture(g.TEXTURE_2D, tex.b); g.texSubImage2D(g.TEXTURE_2D, 0, 0, k * rows.n, WIDE, rows.n, g.RGBA, g.FLOAT, c.B); });
   }
