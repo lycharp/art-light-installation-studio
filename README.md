@@ -1,4 +1,8 @@
+<img src="poquitoware.png" alt="PoquitoWare" width="72">
+
 # Light installation studio
+
+A PoquitoWare app.
 
 A live 3D studio for laser-cut light installations. Load a panel design, choose the bulb and colors, and walk around the room as the shadows, bounced color and floor reflections change.
 
@@ -27,6 +31,7 @@ Then open http://localhost:8000. There is nothing to install or build.
 
 The number in the bottom right corner of the page (`#ver` in `index.html`) goes up with each release, so you can tell which one you are looking at.
 
+- **Version 3:** A Help tab that explains every option and how to make panel files. PoquitoWare branding.
 - **Version 2:** The picture no longer freezes while you walk in a large window. Short pauses no longer make it blocky.
 - **Version 1:** First release.
 
@@ -37,6 +42,7 @@ The number in the bottom right corner of the page (`#ver` in `index.html`) goes 
 | `index.html` | The page, its styles, and the WebGL2 shaders that trace the light |
 | `studio.js` | Scene geometry, drawing, walking, controls, and 4K stills |
 | `design.js` | Built-in patterns, file loading, and checks for loose pieces and thin lines |
+| `help.js` | The words in the Help tab |
 | `panels.js` | The sample panels as data, written by `panels/make_panels.py` |
 | `panels/` | The sample panels as SVG files, and the script that draws them |
 
