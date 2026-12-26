@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Light installation studio | PoquitoWare</title>
+<title>Light Installation Studio | PoquitoWare</title>
 <link rel="icon" type="image/png" href="poquitoware.png">
 <meta name="claude:search" content="A live 3D studio for laser-cut light installations. Load a panel design, choose a form, bulb, wattage and colors, and walk through a gallery as the shadows, bounced color and floor reflections change. Dark full-screen room view with a control panel. Also called a shadow lantern simulator or gallery lighting modeler.">
 <meta name="description" content="Design laser-cut light installations in 3D. Load a panel design, choose the bulb and colors, and walk around the room as the shadows change.">
@@ -95,9 +95,9 @@ p{margin:0;color:var(--dim);font-size:14px}
 <div id="pad"><span></span><button data-w="f" aria-label="Walk forward">↑</button><span></span><button data-w="l" aria-label="Step left">←</button><button data-w="b" aria-label="Walk back">↓</button><button data-w="r" aria-label="Step right">→</button><p>Double-click to walk forward. Or hold the right mouse button and push the mouse the way you want to go.</p></div>
 <div id="stick" hidden aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><path d="M32 3l8 11H24z"/></svg></div>
 <div id="read" aria-live="off"></div><div id="info" role="region" aria-label="What the numbers mean" hidden><dl id="means"></dl><button id="shut">Close</button></div><div id="toast" role="status" hidden></div><div id="wait" role="status">Preparing the 3D view…</div><div id="stop" hidden><p>The 3D view stopped on this computer. If starting it again doesn't work, quit the app completely and reopen it.</p><button id="again" class="main">Start it again</button></div><div id="nogl" hidden>The 3D view could not start. Quit this app or browser completely, open it again, and come back to this page. If that doesn't help, try another browser, such as Chrome or Edge.</div></main>
-<aside id="pane"><header><img src="poquitoware.png" alt="PoquitoWare" width="44" height="44"><h1>Light installation studio</h1><div><button id="undo" aria-label="Undo" title="Undo">↶</button><button id="redo" aria-label="Redo" title="Redo">↷</button></div></header>
+<aside id="pane"><header><img src="poquitoware.png" alt="PoquitoWare" width="44" height="44"><h1>Light Installation Studio</h1><div><button id="undo" aria-label="Undo" title="Undo">↶</button><button id="redo" aria-label="Redo" title="Redo">↷</button></div></header>
 <div id="tabs" role="tablist"></div><div id="body"></div>
-<div id="foot"><button id="keep">Keep version</button><button id="still" class="main">Save 4K still</button><p id="by">A PoquitoWare app</p><p id="ver">Version 3</p></div></aside>
+<div id="foot"><button id="keep">Keep version</button><button id="still" class="main">Save 4K still</button><p id="by">A PoquitoWare app</p><p id="ver">Version 4</p></div></aside>
 <script type="x-shader" id="fs">#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;
 uniform vec3 room,camP,camR,camU,camF;uniform vec2 res;uniform float tanF;uniform int frame,first,spp,ns;uniform float wt,pre;
@@ -192,7 +192,7 @@ vec3 at(ivec2 p){return texelFetch(t,clamp(p,ivec2(0),ivec2(sz)-1),0).rgb;}
 // One picture point. While moving, a point brighter or darker than all four neighbors is pulled back to them, before blending.
 vec3 P(ivec2 p){vec3 c=at(p);if(clean>0.){vec3 a=at(p+ivec2(1,0)),b=at(p-ivec2(1,0)),d=at(p+ivec2(0,1)),e=at(p-ivec2(0,1));c=clamp(c,min(min(a,b),min(d,e)),max(max(a,b),max(d,e)));}return c;}
 void main(){vec2 q=gl_FragCoord.xy/res*sz-.5,f=fract(q);ivec2 i=ivec2(floor(q));
- vec3 c=mix(mix(P(i),P(i+ivec2(1,0)),f.x),mix(P(i+ivec2(0,1)),P(i+ivec2(1,1)),f.x),f.y);c*=ex;float x=min(c.r,min(c.g,c.b));c-=x<.08?x-6.25*x*x:.04;float p=max(c.r,max(c.g,c.b)),st=.76;
+ vec3 c=mix(mix(P(i),P(i+ivec2(1,0)),f.x),mix(P(i+ivec2(0,1)),P(i+ivec2(1,1)),f.x),f.y);c*=ex;float p=max(c.r,max(c.g,c.b)),st=.76;
  if(p>=st){float d=1.-st,q=1.-d*d/(p+d-st);c*=q/p;c=mix(c,vec3(q),1.-1./(.15*(p-q)+1.));}
  c=mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));o=vec4(c,1.);}
 </script>
