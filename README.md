@@ -31,6 +31,7 @@ Then open http://localhost:8000. There is nothing to install or build.
 
 The number in the bottom right corner of the page (`#ver` in `index.html`) goes up with each release, so you can tell which one you are looking at.
 
+- **Version 9:** Fine patterns no longer flicker in videos or while anything moves. The walk around the art stays farther back, so you see more of the room.
 - **Version 8:** Realistic visitors, who can stand or walk around and look at the art.
 - **Version 7:** Copy a link that opens your exact design, and save the walk around the art as a video.
 - **Version 6:** White balance. Colors now adjust to the bulb about the way eyes do, and you can change it.

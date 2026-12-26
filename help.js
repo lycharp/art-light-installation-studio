@@ -21,7 +21,7 @@ const HELP = (() => {
       ['Look', 'Drag with the left mouse button.'],
       ['Walk forward', 'Double-click. Keep clicking to keep going.'],
       ['Walk any direction', 'Hold the right mouse button and push the mouse the way you want to go. The arrow keys, W A S D and the arrow buttons do the same. The mouse wheel moves you forward and back.'],
-      ['Walk around the art', 'Circles the piece slowly and keeps facing it. For a flat panel it sweeps from side to side in front. Click in the room or press Esc to stop.'],
+      ['Walk around the art', 'Circles the piece slowly from well back in the room and keeps facing it. Lens width in the Room tab shows more or less of the room. For a flat panel it sweeps from side to side in front. Click in the room or press Esc to stop.'],
       ['Entrance, Corner, Close, Beneath', 'Jump to a set place in the room.'],
       ['Cutaway', 'Shows the room from outside. Drag to turn it, and use the wheel to move closer.'],
       ['Touch screen', 'Drag to look, and pinch to move forward and back.']

@@ -68,7 +68,7 @@ function target(w, h, f = fmt) { const mk = () => { const t = gl.createTexture()
 const drop = T => { if (T) for (const x of [T.a, T.b]) { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); } };
 let trace, bounce, blur, lmS, lmSum = 0, show, maskTex, lo, hiT, lmT, compiled = false;
 // Work is cut into small pieces, one in flight at a time, sized from how long the last one took, so a modest graphics chip never stalls.
-let fence = null, sentAt = 0, sent = 0, looks = 0, slow = 0, pxCap = Math.min(2.5e6, Math.max(20000, 2 * store.get('studio-px') || 2.5e6)), px = Math.min(16000, pxCap);
+let fence = null, sentAt = 0, sent = 0, looks = 0, slow = 0, pxCap = Math.min(4.5e6, Math.max(20000, 2 * store.get('studio-px') || 4.5e6)), px = Math.min(16000, pxCap);
 function mark(n) { fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); sentAt = performance.now(); sent = n; looks = 0; }
 function idle() { if (!fence) return true; const t = performance.now() - sentAt; looks++; if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED && t < 2000) return false; gl.deleteSync(fence); fence = null;
   // A long wait with few looks means the page was paused, not that drawing was slow. So one slow piece is taken as a hiccup, and only several in a row as a trend.
