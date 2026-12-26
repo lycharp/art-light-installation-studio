@@ -31,6 +31,7 @@ Then open http://localhost:8000. There is nothing to install or build.
 
 The number in the bottom right corner of the page (`#ver` in `index.html`) goes up with each release, so you can tell which one you are looking at.
 
+- **Version 8:** Realistic visitors, who can stand or walk around and look at the art.
 - **Version 7:** Copy a link that opens your exact design, and save the walk around the art as a video.
 - **Version 6:** White balance. Colors now adjust to the bulb about the way eyes do, and you can change it.
 - **Version 5:** Copy a color from any surface to any other.
@@ -47,6 +48,8 @@ The number in the bottom right corner of the page (`#ver` in `index.html`) goes 
 | `studio.js` | Scene geometry, drawing, walking, controls, links, videos, and 4K stills |
 | `design.js` | Built-in patterns, file loading, and checks for loose pieces and thin lines |
 | `help.js` | The words in the Help tab |
+| `visitors.js` | Poses the visitors, walks them around the art, and prepares them for the shader |
+| `people.js` | The visitors' shapes, clothes and movements, written by `people/make_people.py` from four [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars, MIT license |
 | `mp4-muxer.js` | [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2, MIT license, unchanged. It packs the video file |
 | `panels.js` | The sample panels as data, written by `panels/make_panels.py` |
 | `panels/` | The sample panels as SVG files, and the script that draws them |

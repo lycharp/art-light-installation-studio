@@ -105,7 +105,9 @@ const Visitors = (() => {
       }
       const look = want === null ? facing(me, R) : want, off = wrap(look - me.yaw), shuffle = want === null && Math.abs(off) > .35; me.yaw += Math.sign(off) * Math.min(Math.abs(off), dt * (want === null ? 1.3 : 2) * Math.min(1, Math.abs(off) * 2.5 + .05));
       const goalW = want === null ? shuffle ? .5 : 0 : 1; me.w += Math.max(-dt * 2, Math.min(dt * 2, goalW - me.w)); const go = want === null ? 0 : pace * Math.max(.3, Math.cos(off)) * me.w;
-      me.phase = (me.phase + dt / c.walk[1] * (want === null ? shuffle ? .5 : me.w * .5 : go)) % 1; me.x += Math.sin(me.yaw) * c.speed * go * dt; me.z += Math.cos(me.yaw) * c.speed * go * dt; keepIn(me, R);
+      me.phase = (me.phase + dt / c.walk[1] * (want === null ? shuffle ? .5 : me.w * .5 : go)) % 1; me.x += Math.sin(me.yaw) * c.speed * go * dt; me.z += Math.cos(me.yaw) * c.speed * go * dt;
+      for (const o of walkers.slice(0, count)) { const d = near(o, me); if (o !== me && d < .65) { const f = (.65 - d) / (d || 1) * Math.min(1, dt * 8); me.x += (me.x - o.x || .01) * f; me.z += (me.z - o.z) * f; } } // never through each other
+      keepIn(me, R);
     });
   }
   return { load, lose, send, bind, stand, step, MAX, get ready() { return !!cast; }, get walkers() { return walkers; } };

@@ -61,7 +61,8 @@ const HELP = (() => {
     ['Room options', list([
       ['Width, Depth, Ceiling height', 'A larger room makes the pattern bigger, softer and dimmer where it lands.'],
       ['Floor shine', 'From matte to polished. A polished floor mirrors the piece.'],
-      ['Visitors', 'Adds one or two people for scale. They cast shadows too.'],
+      ['Visitors', 'Adds up to four people for scale. The pattern falls on them, and they cast shadows.'],
+      ['What visitors do', 'They can stand and look at the art, or walk around it and stop to look from different sides. They step aside for you and for each other. The picture is a little softer while they walk. They also walk in a saved video.'],
       ['Lens width', 'How much of the room you see at once. A wide lens stretches things near the edges.']
     ])],
     ['Saving and versions', list([
