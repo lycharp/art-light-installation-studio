@@ -12,7 +12,7 @@ const PALS = [['Blue and saffron', '#1b4fa8', '#1b4fa8', '#a8200f', '#ffffff', '
   ['Red and leaf', '#a5130f', '#a5130f', '#7d9a14', '#eeeae4', '#7d9a14', '#eeeae4', '#6e6256', '#eeeae4'], ['Turquoise', '#0a8f97', '#0a8f97', '#0a6a78', '#0a6a78', '#eeeae4', '#eeeae4', '#6b4d30', '#eeeae4'], ['Black in violet', '#0d0d0e', '#2b2140', '#5b3b8c', '#5b3b8c', '#d9a514', '#5b3b8c', '#4a3d36', '#e6e3dd']];
 const PK = ['outer', 'inner', 'left', 'right', 'back', 'front', 'floor', 'ceil'];
 const DEF = { form: 'cube', size: 60, hang: 30, turn: 24, tilt: 45, stand: 24, design: 'c1', upload: '', rect: null, upName: '', mode: 'auto', swap: false, rep: 1, frame: 2, wb: .6,
-  bulb: 'halogen', watts: 300, lumens: 6000, src: 12, kelvin: 2900, dim: 100, lift: 0, lamps: 4, spread: 60, ldist: 84, ev: 0, w: 34, d: 32, h: 15, gloss: 55, finish: 1, people: 1, fov: 68 };
+  bulb: 'halogen', watts: 300, lumens: 6000, src: 12, kelvin: 2900, dim: 100, lift: 0, lamps: 4, spread: 60, ldist: 84, ev: 0, w: 34, d: 32, h: 15, gloss: 55, finish: 1, people: 1, crowd: 'stand', fov: 68 };
 PK.forEach((k, i) => DEF[k] = PALS[0][i + 1]);
 let S = { ...DEF, ...(store.get('studio') || {}) }, cam = store.get('studio-cam') || null, versions = store.get('studio-versions') || [], tab = 'Panel', hist = [JSON.stringify(S)], hi = 0, info = { line: .02, open: .5, loose: 0 }, skipped = [];
 if (!FORMS[S.form]) S = { ...DEF };
@@ -75,7 +75,7 @@ function idle() { if (!fence) return true; const t = performance.now() - sentAt;
   if (t > 40 || t > 30 && looks > 2) { slow += looks > 2 ? 2 : 1; if (slow > 3) px = Math.max(3000, px * (t > 90 ? .5 : .75)); } else { slow = 0; if (sent > px * .3 && (t < 24 || looks < 2)) px = Math.min(pxCap, px * 1.35); } return true; }
 function setup() {
   if (gl.getExtension('EXT_color_buffer_float')) fmt = [gl.RGBA32F, gl.FLOAT]; else if (gl.getExtension('EXT_color_buffer_half_float')) fmt = [gl.RGBA16F, gl.HALF_FLOAT]; else throw Error('no float targets');
-  const src = $('#fs').textContent.trim(); trace = program(src); bounce = program(src.replace('\n', '\n#define BOUNCE\n')); show = program($('#ds').textContent); blur = program($('#bs').textContent); maskTex = gl.createTexture(); gl.bindVertexArray(gl.createVertexArray()); lo = hiT = lmT = lmS = null; lmKey = ''; fence = null; compiled = false; dirty = true; ok = true; $('#wait').hidden = false; $('#stop').hidden = true;
+  const src = $('#fs').textContent.trim(); trace = program(src); bounce = program(src.replace('\n', '\n#define BOUNCE\n')); show = program($('#ds').textContent); blur = program($('#bs').textContent); maskTex = gl.createTexture(); gl.bindVertexArray(gl.createVertexArray()); lo = hiT = lmT = lmS = null; lmKey = ''; fence = null; Visitors.lose(); compiled = false; dirty = true; ok = true; $('#wait').hidden = false; $('#stop').hidden = true;
 }
 function sendMask(m) { info = Design.check(m); if (!ok) return; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, N, N, 0, gl.RED, gl.UNSIGNED_BYTE, m); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); for (const k of 'ST') gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_WRAP_${k}`], gl.REPEAT); }
 const exposure = () => .11 * 2 ** S.ev;
@@ -88,12 +88,12 @@ function uniforms(pr) {
   const l3 = a => { const f = new Float32Array(12); a.forEach((x, i) => f.set(x, i * 3)); return f; };
   gl.uniform1i(u('nl'), G.L.length); gl.uniform3fv(u('lp'), l3(G.L)); gl.uniform3fv(u('ld'), l3(G.dir)); gl.uniform1f(u('lr'), S.src / 2000); gl.uniform1f(u('li'), G.I); gl.uniform1f(u('cosO'), G.cosO); gl.uniform3fv(u('lc'), kelvin(G.K)); gl.uniform1f(u('showB'), S.form === 'flat' ? 0 : 1); gl.uniform1f(u('bClamp'), 12 / exposure());
   const cw = new Float32Array(18);['left', 'right', 'back', 'front', 'floor', 'ceil'].forEach((k, i) => cw.set(lin(S[k]), i * 3)); gl.uniform3fv(u('colW'), cw); gl.uniform3fv(u('outer'), lin(S.outer)); gl.uniform3fv(u('inner'), lin(S.inner)); gl.uniform1f(u('gloss'), S.gloss / 100); gl.uniform1f(u('finish'), S.finish);
-  const z = S.form === 'flat' ? 1 : 0, P = [[-G.W * .27, 0, -G.D * .16 + z], [G.W * .3, 0, -G.D * .27 + z]]; gl.uniform1i(u('people'), S.people); gl.uniform3fv(u('pp'), new Float32Array(P.flat())); gl.uniform4fv(u('wire'), G.wire ? [...G.wire, 1] : [0, 0, 0, 0]);
+  if (pr === trace) Visitors.send(gl, u, S.people); gl.uniform4fv(u('wire'), G.wire ? [...G.wire, 1] : [0, 0, 0, 0]);
   gl.uniform1i(u('mask'), 0); gl.uniform1i(u('prev'), 1); gl.uniform1i(u('lm'), 2);
 }
 function pass(pr, T, spp, ns, wt, y, h) { // refine rows y..y+h of a target
   gl.useProgram(pr.p); const u = pr.u; gl.uniform2f(u('res'), T.w, T.h); gl.uniform1i(u('frame'), T.n + (T.seed || 0)); gl.uniform1i(u('first'), T.n ? 0 : 1); gl.uniform1i(u('spp'), spp); gl.uniform1i(u('ns'), ns); gl.uniform1f(u('wt'), wt); gl.uniform1f(u('pre'), pr === bounce ? 0 : T === lo || T.film ? 1 : 1 / Math.sqrt(T.n + 1)); // smooth while things change, exact as the still picture builds up
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.a.t); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, pr === bounce ? null : lmS.a.t); gl.bindFramebuffer(gl.FRAMEBUFFER, T.b.f); gl.viewport(0, 0, T.w, T.h);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.a.t); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, pr === bounce ? null : lmS.a.t); if (pr === trace) Visitors.bind(gl); gl.bindFramebuffer(gl.FRAMEBUFFER, T.b.f); gl.viewport(0, 0, T.w, T.h);
   gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y, T.w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
   if (y + h >= T.h) { [T.a, T.b] = [T.b, T.a]; T.n++; }
 }
@@ -108,19 +108,25 @@ function touch() { dirty = true; movedAt = performance.now(); }
 function band(pr, T, n, spp = 1, ns = 1, wt = 1 / (T.n + 1)) { T.row = T.row || 0; const h = Math.max(1, Math.min(T.h - T.row, Math.floor(n / T.w / spp))); pass(pr, T, spp, ns, wt, T.row, h); T.row += h; if (T.row >= T.h) { T.row = 0; return h * T.w * spp; } return -h * T.w * spp; } // negative while a pass is unfinished
 // Bounced light is stored on the surfaces, so walking around costs nothing and adds no grain. It is refreshed only when the design changes.
 let lmKey = '', lmAge = 0; const LM = [320, 120], LMMAX = 500;
-const sceneKey = () => maskKey + JSON.stringify({ ...S, upload: 0, wb: 0, ev: 0, fov: 0, upName: 0 });
+const sceneKey = () => maskKey + JSON.stringify({ ...S, upload: 0, wb: 0, ev: 0, fov: 0, upName: 0, people: 0, crowd: 0 });
 function bounceStep(n) { if (lmAge >= LMMAX) return 0; const spp = Math.max(1, Math.min(12, Math.floor(n / (LM[0] * LM[1])))); const wt = !lmT.n ? 1 : lmT.n === lmAge ? 1 / (lmT.n + 1) : lmAge < 40 ? .1 : 1 / (lmAge - 20); const d = band(bounce, lmT, n, spp, 1, wt); if (d > 0) { lmAge++; lmSum = lmAge === 1 && lmT.n > 1 ? 400 : lmSum + spp; smooth(); } return Math.abs(d); }
 function smooth() { gl.useProgram(blur.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lmT.a.t); gl.uniform1i(blur.u('t'), 0); gl.uniform1f(blur.u('sg'), Math.max(.8, Math.min(2.6, 2.6 * Math.sqrt(150 / lmSum)))); gl.bindFramebuffer(gl.FRAMEBUFFER, lmS.a.f); gl.viewport(0, 0, ...LM); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 const settled = () => lmAge >= 45;
-function prepare() { G = build(); uniforms(trace); uniforms(bounce); if (!lmT) { lmT = target(...LM); lmS = target(...LM); } const k = sceneKey(); if (k !== lmKey) { lmKey = k; if (lmT.n) { lmT.seed = (lmT.seed || 0) + 1000; } lmAge = 0; lmT.row = 0; } }
+function prepare() { G = build(); place(); uniforms(trace); uniforms(bounce); if (!lmT) { lmT = target(...LM); lmS = target(...LM); } const k = sceneKey(); if (k !== lmKey) { lmKey = k; if (lmT.n) { lmT.seed = (lmT.seed || 0) + 1000; } lmAge = 0; lmT.row = 0; } }
+// Visitors stand in set places, or stroll around the art and stop to look at it. They move only between pictures.
+const strolling = () => S.crowd === 'walk' && S.people > 0 && Visitors.ready;
+function space(eye) { const c = artCenter(), flat = S.form === 'flat', half = S.size * IN / 2; return { W: G.W, D: G.D, art: [c[0], c[2]], flat, round: flat ? half : half * 1.42 + .55, eye: eye && !cam.out ? [cam.p[0], cam.p[2]] : null }; }
+let placed = '', crowdAt = 0;
+function place() { const k = [S.form, S.size, S.w, S.d, S.stand, S.turn, S.crowd].join(); if (k !== placed) { const was = placed.split(',').pop(); placed = k; if (S.crowd !== 'walk' || was !== 'walk') Visitors.stand(space()); } }
+function people() { if (S.people && !Visitors.ready) Visitors.load().then(touch, () => toast('The visitors could not be loaded.')); }
 function frame(now) {
   raf = requestAnimationFrame(frame); if (!ok || exporting || document.hidden) { last = now; return; }
   if (!compiled) { if (![trace, bounce, blur, show].every(p => p.done())) return; try { trace.check(); bounce.check(); blur.check(); show.check(); } catch (e) { console.error(e); ok = false; $('#wait').hidden = true; $('#nogl').hidden = false; return; } compiled = true; dirty = true; }
   const dt = Math.min(100, now - last); last = now; walk(dt / 1000);
-  if (!idle()) return;
+  if (!idle()) return; if (strolling()) { dirty = true; movedAt = now; }
   const still = now - movedAt > 180, share = settled() ? .8 : .5;
   // A started picture is always finished, or nothing would ever reach the screen while the visitor keeps moving.
-  if (dirty && !(lo && lo.row && lo.W === cv.width && lo.H === cv.height)) { prepare(); lo = fit(lo, scaleFor(px * share * .7, .25, 1), [gl.RGBA16F, gl.HALF_FLOAT]); lo.n = 0; lo.row = 0; lo.seed = (now | 0) % 9973; if (hiT) { hiT.n = 0; hiT.row = 0; } dirty = false; }
+  if (dirty && !(lo && lo.row && lo.W === cv.width && lo.H === cv.height)) { if (strolling()) { place(); Visitors.step(Math.min(.1, (now - crowdAt) / 1000), space(true), S.people); } crowdAt = now; prepare(); lo = fit(lo, scaleFor(px * share * .7, .25, 1), [gl.RGBA16F, gl.HALF_FLOAT]); lo.n = 0; lo.row = 0; lo.seed = (now | 0) % 9973; if (hiT) { hiT.n = 0; hiT.row = 0; } dirty = false; }
   let used = bounceStep(settled() ? still ? px * .3 : px * .2 : px * .5);
   if (!lmT.n) return mark(used);
   if (!still || !settled() || lo.n < 6) { // moving, or light still settling
@@ -155,11 +161,10 @@ function artCenter() { const n = G.faces.length, m = G.faces.map(f => V.a(f.o, V
 function stroll(t) {
   const c = artCenter(), flat = S.form === 'flat', half = S.size * IN / 2, near = (flat ? .6 : half * 1.42) + .5, hx = G.W / 2 - .45, hz = G.D / 2 - .45;
   if (flat) { const off = Math.atan2(Math.sin(tour.a - Math.PI / 2), Math.cos(tour.a - Math.PI / 2)); if (Math.abs(off) > .95) tour.dir = -Math.sign(off); }
-  // far enough back to see the whole piece, inside the walls, and on the art's side of any visitor
+  // far enough back to see the whole piece, inside the walls, and on the art's side of anyone standing (strolling visitors step aside instead)
   let r = (flat ? 0 : half) + half * 1.5 / Math.tan(S.fov * Math.PI / 360) / Math.min(1, cv.width / cv.height); const ca = Math.cos(tour.a), sa = Math.sin(tour.a);
   for (const [w, k] of [[(ca > 0 ? hx - c[0] : hx + c[0]), Math.abs(ca)], [(sa > 0 ? hz - c[2] : hz + c[2]), Math.abs(sa)]]) if (k > .01) r = Math.min(r, w / k);
-  const lift = flat ? 1 : 0;
-  for (const p of [[-G.W * .27, -G.D * .16 + lift], [G.W * .3, -G.D * .27 + lift]].slice(0, S.people)) { const x = p[0] - c[0], z = p[1] - c[2], R = Math.hypot(x, z), d = Math.abs(Math.atan2(Math.sin(Math.atan2(z, x) - tour.a), Math.cos(Math.atan2(z, x) - tour.a))); if (d * R < 1.8 && r > R - .8) r = R - .8 >= near ? R - .8 : Math.max(r, R + .8); }
+  if (S.crowd !== 'walk') for (const p of Visitors.walkers.slice(0, S.people)) { const x = p.x - c[0], z = p.z - c[2], R = Math.hypot(x, z), d = Math.abs(Math.atan2(Math.sin(Math.atan2(z, x) - tour.a), Math.cos(Math.atan2(z, x) - tour.a))); if (d * R < 1.8 && r > R - .8) r = R - .8 >= near ? R - .8 : Math.max(r, R + .8); }
   r = Math.max(near, r); const ease = k => 1 - Math.exp(-t * k);
   tour.v += (tour.dir * .7 - tour.v) * ease(1.5); tour.r += Math.max(-1.2 * t, Math.min(1.2 * t, (r - tour.r) * ease(1.2))); tour.a += tour.v * t / Math.max(1, tour.r);
   cam.p[0] = c[0] + Math.cos(tour.a) * tour.r; cam.p[2] = c[2] + Math.sin(tour.a) * tour.r; clampCam();
@@ -222,7 +227,7 @@ const TABS = {
    ${copyBar()}<div class="sw">${Object.entries(SURF).map(([k, l]) => color(k, l)).join('')}</div>
    <label class="row"><span>Panel finish</span><select id="finish" data-k="finish">${opt({ 0: 'Matte', 1: 'Gloss lacquer', 2: 'Mirror steel' }, S.finish)}</select></label>
    <label class="row"><span>White balance</span><select id="wb" data-k="wb">${opt({ .6: 'Like your eyes adjusting', 0: 'Warm, no adjusting', 1: 'Fully matched to the bulb' }, S.wb)}</select></label><p>White balance changes the picture, not the light in the room.</p>`,
-  Room: () => `${r('w', 'Width', 10, 80, 1)}${r('d', 'Depth', 10, 80, 1)}${r('h', 'Ceiling height', 8, 30, .5)}${r('gloss', 'Floor shine', 0, 100, 5)}<label class="row"><span>Visitors</span><select id="people" data-k="people">${opt({ 0: 'None', 1: 'One', 2: 'Two' }, S.people)}</select></label>${r('fov', 'Lens width', 40, 100, 1)}`,
+  Room: () => `${r('w', 'Width', 10, 80, 1)}${r('d', 'Depth', 10, 80, 1)}${r('h', 'Ceiling height', 8, 30, .5)}${r('gloss', 'Floor shine', 0, 100, 5)}<label class="row"><span>Visitors</span><select id="people" data-k="people">${opt({ 0: 'None', 1: 'One', 2: 'Two', 3: 'Three', 4: 'Four' }, S.people)}</select></label><label class="row"><span>What visitors do</span><select id="crowd" data-k="crowd">${opt({ stand: 'Stand and look at the art', walk: 'Walk around and look at the art' }, S.crowd)}</select></label><p>The picture stays a little softer while visitors walk. Set them to stand for the sharpest view.</p>${r('fov', 'Lens width', 40, 100, 1)}`,
   Versions: () => `${versions.length ? `<div id="vers">${versions.map((v, i) => `<div><button class="pick" data-ver="${i}" aria-label="Open version ${i + 1}">${/^data:image\//.test(v.img) ? `<img src="${esc(v.img)}" alt="">` : '<span>Your design before you opened a link</span>'}</button><button class="del" data-del="${i}">Remove</button></div>`).join('')}</div>` : '<p>Keep a version to compare ideas. Opening one changes the design but leaves you standing in the same spot.</p>'}
    <div class="two"><button id="save">Save scene file</button><label class="file">Open scene<input type="file" id="open" accept=".json" style="position:absolute;width:1px;height:1px;opacity:0"></label></div><p>Versions are kept in this browser only. Save a scene file to move one to another computer or send it to someone.</p><button id="reset">Start over</button>`,
   Help: () => `<div id="help">${HELP.map(([t, h], i) => `<details data-h="${i}"${opened.has(i) ? ' open' : ''}><summary>${t}</summary>${h}</details>`).join('')}</div>`
@@ -253,7 +258,7 @@ let maskKey = '', job = 0;
 async function design() { const key = S.design === 'file' ? S.upload.length + S.upload.slice(-60) + S.mode + S.swap : S.design; if (key === maskKey) return; const j = ++job; let m;
   if (S.design === 'file') { const c = await Design.fromURL(S.upload); if (j !== job) return; m = Design.toMask(c, S.mode, S.rect).mask; if (S.swap) { const [a, b, x, y] = S.rect || [0, 0, N, N]; for (let i = 0; i < m.length; i++) { const p = i % N, q = i / N | 0; if (p > a && q > b && p < x - 1 && q < y - 1) m[i] = 255 - m[i]; } } } else m = Design.toMask(Design.patternCanvas(S.design), 'dark').mask;
   maskKey = key; sendMask(m); touch(); read(); }
-function apply(commit = true) { touch(); clampCam(); read(); if (commit) { const j = JSON.stringify(S); if (j !== hist[hi]) { hist = hist.slice(0, hi + 1).slice(-60); hist.push(j); hi = hist.length - 1; } store.set('studio', S); } $('#undo').disabled = !hi; $('#redo').disabled = hi >= hist.length - 1; return design().catch(() => toast('The panel design could not be read.')); }
+function apply(commit = true) { people(); touch(); clampCam(); read(); if (commit) { const j = JSON.stringify(S); if (j !== hist[hi]) { hist = hist.slice(0, hi + 1).slice(-60); hist.push(j); hi = hist.length - 1; } store.set('studio', S); } $('#undo').disabled = !hi; $('#redo').disabled = hi >= hist.length - 1; return design().catch(() => toast('The panel design could not be read.')); }
 function step(d) { if (filming || !hist[hi + d]) return; hi += d; S = JSON.parse(hist[hi]); store.set('studio', S); apply(false); drawBody(true); }
 $('#undo').onclick = () => step(-1); $('#redo').onclick = () => step(1);
 function explain(open) { $('#info').hidden = !open; $('#ask')?.setAttribute('aria-expanded', open); (open ? $('#shut') : $('#ask'))?.focus({ preventScroll: true }); }
@@ -271,9 +276,9 @@ $('#body').addEventListener('change', async e => { const f = e.target.files?.[0]
   if (e.target.id === 'open') { try { const j = JSON.parse(await f.text()); if (!has(FORMS, j.form)) throw 0; S = clean(j); await apply(); drawBody(); toast('Scene opened.'); } catch { toast('That is not a scene file from this studio.'); } return; }
   try { if (f.size > 30e6) throw Error('That file is over 30 MB. Export a simpler version.'); const d = await Design.read(f); skipped = d.skipped; Object.assign(S, { design: 'file', upload: d.canvas.toDataURL('image/png'), rect: d.canvas.rect, upName: f.name.slice(0, 40), mode: d.mode, swap: false, frame: 0 }); await apply(); drawBody(true); toast('Design loaded on every face, edge to edge. Add a solid border if yours has none.'); } catch (x) { toast(x.message || 'That file could not be read.'); } });
 // Lowest and highest value of each number, so a scene file or link made elsewhere can't ask for something the studio can't draw.
-const LIMITS = { size: [12, 120], hang: [0, 120], turn: [0, 90], tilt: [0, 90], stand: [2, 60], rep: [1, 4], frame: [0, 6], wb: [0, 1], watts: [1, 2000], lumens: [10, 200000], src: [2, 200], kelvin: [1800, 6500], dim: [1, 100], lift: [-100, 100], lamps: [1, 4], spread: [0, 96], ldist: [24, 180], ev: [-4, 6], w: [10, 80], d: [10, 80], h: [8, 30], gloss: [0, 100], finish: [0, 2], people: [0, 2], fov: [40, 100] }, has = Object.hasOwn;
+const LIMITS = { size: [12, 120], hang: [0, 120], turn: [0, 90], tilt: [0, 90], stand: [2, 60], rep: [1, 4], frame: [0, 6], wb: [0, 1], watts: [1, 2000], lumens: [10, 200000], src: [2, 200], kelvin: [1800, 6500], dim: [1, 100], lift: [-100, 100], lamps: [1, 4], spread: [0, 96], ldist: [24, 180], ev: [-4, 6], w: [10, 80], d: [10, 80], h: [8, 30], gloss: [0, 100], finish: [0, 2], people: [0, 4], fov: [40, 100] }, has = Object.hasOwn;
 function clean(j) { const s = { ...DEF }; for (const k in DEF) { const v = j[k]; if (k === 'rect') { if (Array.isArray(v) && v.length === 4 && v.every(Number.isFinite)) s.rect = v; } else if (typeof v === typeof DEF[k] && (typeof v !== 'number' || Number.isFinite(v))) s[k] = v; }
-  for (const k of PK) if (!/^#[0-9a-f]{6}$/i.test(s[k])) s[k] = DEF[k]; for (const k in LIMITS) s[k] = Math.max(LIMITS[k][0], Math.min(LIMITS[k][1], s[k])); for (const k of ['rep', 'lamps', 'finish', 'people']) s[k] |= 0; if (!has(FORMS, s.form)) s.form = 'cube'; if (!has(BULBS, s.bulb)) s.bulb = 'halogen'; if (!['auto', 'dark', 'light', 'lines'].includes(s.mode)) s.mode = 'auto'; if (!/^data:image\/png;base64,/.test(s.upload)) s.upload = ''; if (s.design === 'file' ? !s.upload : !has(Design.names, s.design)) s.design = 'star'; if (!Design.fits(s.design, s.form)) s.design = 'c1'; return s; }
+  for (const k of PK) if (!/^#[0-9a-f]{6}$/i.test(s[k])) s[k] = DEF[k]; for (const k in LIMITS) s[k] = Math.max(LIMITS[k][0], Math.min(LIMITS[k][1], s[k])); for (const k of ['rep', 'lamps', 'finish', 'people']) s[k] |= 0; if (!has(FORMS, s.form)) s.form = 'cube'; if (!has(BULBS, s.bulb)) s.bulb = 'halogen'; if (s.crowd !== 'walk') s.crowd = 'stand'; if (!['auto', 'dark', 'light', 'lines'].includes(s.mode)) s.mode = 'auto'; if (!/^data:image\/png;base64,/.test(s.upload)) s.upload = ''; if (s.design === 'file' ? !s.upload : !has(Design.names, s.design)) s.design = 'star'; if (!Design.fits(s.design, s.form)) s.design = 'c1'; return s; }
 $('#body').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.sample) return sampleFile(d.sample);
   if (d.copy) { copied = d.copy; drawBody(true); $('#copydone').focus({ preventScroll: true }); return; }
@@ -360,7 +365,7 @@ async function film({ w = 1920, h = 1080, spp = 16, frames = 0, longest = 30 } =
     while (lmAge < 200 && !stopStill) { await wait(); mark(bounceStep(px)); }
     $('#wait').hidden = true; t0 = performance.now();
     for (let i = 0; i < path.length; i++) {
-      await wait(); cam = path[i]; uniforms(trace); T.n = 0; T.row = 0; T.seed = i * 7 % 9973;
+      await wait(); cam = path[i]; if (strolling()) Visitors.step(1 / FPS, space(true), S.people); uniforms(trace); T.n = 0; T.row = 0; T.seed = i * 7 % 9973;
       for (let d = 0; d <= 0;) { if (stopStill) return null; d = band(trace, T, px, spp, 4); mark(Math.abs(d)); await wait(); }
       present(T, null, w, h, 1); const f = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(f, { keyFrame: i % (FPS * 2) === 0 }); f.close();
       while (enc.encodeQueueSize > 3 && !bad) await tick();
