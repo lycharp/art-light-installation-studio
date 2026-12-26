@@ -194,7 +194,12 @@ $('#views').onclick = e => { if (e.target.closest('#tour')) { tour ? endTour() :
 const R = (id, label, min, max, step, f) => `<label class="row"><span>${label}<output id="o-${id}">${f(S[id])}</output></span><input type="range" id="${id}" data-k="${id}" min="${min}" max="${max}" step="${step}" value="${S[id]}"></label>`;
 const F = { size: inch, hang: inch, stand: inch, ldist: inch, spread: inch, frame: v => `${v} in`, turn: v => `${v}°`, tilt: v => `${v}°`, rep: v => v == 1 ? 'Once' : `${v} × ${v}`, src: v => `${(v / 25.4).toFixed(1)} in (${v} mm)`, kelvin: v => `${v} K`, dim: v => `${v}%`, lift: v => v == 0 ? 'Center' : v > 0 ? `${v}% up` : `${-v}% down`, ev: v => v == 0 ? 'Normal' : `${v > 0 ? '+' : ''}${v} stops`, w: v => `${v} ft`, d: v => `${v} ft`, h: v => `${v} ft`, gloss: v => v < 15 ? 'Matte' : v < 60 ? 'Satin' : 'Polished', fov: v => `${v}°`, lamps: v => v };
 const r = (id, l, a, b, s) => R(id, l, a, b, s, F[id]);
-const color = (k, l) => `<label><input type="color" id="c-${k}" data-k="${k}" value="${S[k]}">${l}</label>`;
+// Colors: Copy on one row turns the button on every other row into Paste, until Done.
+const SURF = { outer: 'Panel outside', inner: 'Panel inside', back: 'Far wall', left: 'Left wall', right: 'Right wall', front: 'Entry wall', floor: 'Floor', ceil: 'Ceiling' }, WALLS = ['back', 'left', 'right', 'front'];
+let copied = null;
+const color = (k, l) => `<div class="hue"><label><input type="color" id="c-${k}" data-k="${k}" value="${S[k]}">${l}</label>${copied === k ? '<span>Copied</span>' : `<button id="p-${k}" data-${copied ? 'paste' : 'copy'}="${k}" aria-label="${copied ? `Paste onto ${l}` : `Copy ${l}`}">${copied ? 'Paste' : 'Copy'}</button>`}</div>`;
+const copyBar = () => copied ? `<div id="copybar" role="status"><p><i style="background:${S[copied]}"></i>${SURF[copied]} is copied. Click Paste on any other surface.</p><button data-many="walls">All walls</button><button data-many="all">Whole room</button><button id="copydone">Done</button></div>` : '';
+function paste(keys) { for (const k of keys) S[k] = S[copied]; apply(); drawBody(true); }
 const opt = (o, v) => Object.entries(o).map(([k, l]) => `<option value="${k}"${String(v) === k ? ' selected' : ''}>${l}</option>`).join('');
 const rank = k => !PANELS[k] ? 2 : PANELS[k].form === S.form ? 0 : 1; // samples drawn for this form come first
 const TABS = {
@@ -212,7 +217,7 @@ const TABS = {
    ${S.form === 'flat' ? r('lamps', 'Number of lamps', 1, 4, 1) + r('ldist', 'Lamps in front of panel', 24, 180, 1) + r('spread', 'Lamp spread', 0, 96, 1) : r('lift', 'Bulb height inside', -100, 100, 5)}
    ${r('ev', 'Camera exposure', -4, 6, .5)}<p>Exposure changes the picture, not the room. Leave it alone when comparing wattages.</p>`,
   Color: () => `<div id="pals">${PALS.map((p, i) => `<button data-pal="${i}"><i aria-hidden="true">${[1, 3, 5, 4, 7].map(j => `<b style="background:${p[j]}"></b>`).join('')}</i>${p[0]}</button>`).join('')}</div>
-   <div class="sw">${color('outer', 'Panel outside')}${color('inner', 'Panel inside')}${color('back', 'Far wall')}${color('left', 'Left wall')}${color('right', 'Right wall')}${color('front', 'Entry wall')}${color('floor', 'Floor')}${color('ceil', 'Ceiling')}</div>
+   ${copyBar()}<div class="sw">${Object.entries(SURF).map(([k, l]) => color(k, l)).join('')}</div>
    <label class="row"><span>Panel finish</span><select id="finish" data-k="finish">${opt({ 0: 'Matte', 1: 'Gloss lacquer', 2: 'Mirror steel' }, S.finish)}</select></label>`,
   Room: () => `${r('w', 'Width', 10, 80, 1)}${r('d', 'Depth', 10, 80, 1)}${r('h', 'Ceiling height', 8, 30, .5)}${r('gloss', 'Floor shine', 0, 100, 5)}<label class="row"><span>Visitors</span><select id="people" data-k="people">${opt({ 0: 'None', 1: 'One', 2: 'Two' }, S.people)}</select></label>${r('fov', 'Lens width', 40, 100, 1)}`,
   Versions: () => `${versions.length ? `<div id="vers">${versions.map((v, i) => `<div><button class="pick" data-ver="${i}" aria-label="Open version ${i + 1}"><img src="${/^data:image\//.test(v.img) ? esc(v.img) : ''}" alt=""></button><button class="del" data-del="${i}">Remove</button></div>`).join('')}</div>` : '<p>Keep a version to compare ideas. Opening one changes the design but leaves you standing in the same spot.</p>'}
@@ -228,8 +233,8 @@ function drawTabs() { $('#tabs').innerHTML = Object.keys(TABS).map(t => `<button
 const thumbs = {};
 function drawBody(keep) { const b = $('#body'), y = b.scrollTop, a = document.activeElement?.id; b.innerHTML = `<section role="tabpanel" aria-labelledby="t-${tab}">${TABS[tab]()}</section>`; b.scrollTop = keep ? y : 0; if (keep && a) document.getElementById(a)?.focus({ preventScroll: true });
   for (const p of b.querySelectorAll('.pats [data-pat]')) { const k = p.dataset.pat; if (!thumbs[k]) { const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(Design.patternCanvas(k), 0, 0, 200, 200); const i = new Image(); i.alt = ''; i.src = c.toDataURL(); thumbs[k] = i; } p.append(thumbs[k]); } read(); }
-$('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; drawTabs(); drawBody(); } };
-$('#tabs').onkeydown = e => { const k = Object.keys(TABS), d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { tab = k[(k.indexOf(tab) + d + k.length) % k.length]; drawTabs(); drawBody(); $('#t-' + tab).focus(); } };
+$('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; copied = null; drawTabs(); drawBody(); } };
+$('#tabs').onkeydown = e => { const k = Object.keys(TABS), d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { tab = k[(k.indexOf(tab) + d + k.length) % k.length]; copied = null; drawTabs(); drawBody(); $('#t-' + tab).focus(); } };
 
 function read() {
   G = build(); const thin = info.line > 0, q = thin ? G.blur / G.shadow : G.blur / .15, word = q < .9 ? 'Crisp' : q < 2 ? 'Soft' : 'Haze', wall = S.form === 'flat' ? 'far wall' : 'nearest wall';
@@ -266,6 +271,10 @@ function clean(j) { const s = { ...DEF }; for (const k in DEF) { const v = j[k];
   for (const k of PK) if (!/^#[0-9a-f]{6}$/i.test(s[k])) s[k] = DEF[k]; if (!BULBS[s.bulb]) s.bulb = 'halogen'; if (!/^data:image\/png;base64,/.test(s.upload)) s.upload = ''; if (s.design === 'file' ? !s.upload : !Design.names[s.design]) s.design = 'star'; if (!Design.fits(s.design, s.form)) s.design = 'c1'; s.people = Math.max(0, Math.min(2, s.people | 0)); s.lamps = Math.max(1, Math.min(4, s.lamps | 0)); return s; }
 $('#body').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.sample) return sampleFile(d.sample);
+  if (d.copy) { copied = d.copy; drawBody(true); $('#copydone').focus({ preventScroll: true }); return; }
+  if (d.paste) return paste([d.paste]);
+  if (d.many) return paste(d.many === 'walls' ? WALLS : [...WALLS, 'floor', 'ceil']);
+  if (b.id === 'copydone') { const k = copied; copied = null; drawBody(true); $('#p-' + k).focus({ preventScroll: true }); return; }
   if (d.form) { const f = FORMS[d.form], was = S.form === 'flat'; S.form = d.form; if (!Design.fits(S.design, S.form)) S.design = 'c1'; S.size = f[1]; S.hang = f[2]; if (d.form === 'flat') { S.watts = 20; S.lumens = 20 * BULBS[S.bulb][1]; S.ev = -2; } else if (was) { S.watts = 300; S.lumens = 300 * BULBS[S.bulb][1]; S.ev = 0; } apply(); drawBody(true); if (was !== (d.form === 'flat')) setView('Entrance'); }
   else if (d.pat) { if (d.pat !== 'file' && S.design === 'file') S.frame = 2; if (d.pat === 'file' && S.design !== 'file') S.frame = 0; S.design = d.pat; apply(); drawBody(true); } else if (d.pal) { PK.forEach((k, i) => S[k] = PALS[d.pal][i + 1]); apply(); drawBody(true); }
   else if (d.ver) { S = clean(versions[d.ver].s); apply(); toast(`Version ${+d.ver + 1}`); } else if (d.del) { versions.splice(d.del, 1); store.set('studio-versions', versions); drawBody(true); }

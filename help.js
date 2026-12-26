@@ -54,6 +54,7 @@ const HELP = (() => {
       ['Palettes', 'Set all the colors at once.'],
       ['Panel outside, Panel inside', 'The paint on each side of the metal. The inside color matters more than you might expect, because light bounces off it into the room.'],
       ['Walls, Floor, Ceiling', 'Pale colors show the pattern best and bounce more light. Dark colors absorb it.'],
+      ['Copy and Paste', 'Click Copy beside a color, then Paste beside each surface that should match it. All walls and Whole room fill several at once. Click Done when you finish. The undo arrow takes back a paste.'],
       ['Panel finish', 'Matte, gloss lacquer or mirror steel. It changes the reflections you see in the metal.']
     ])],
     ['Room options', list([

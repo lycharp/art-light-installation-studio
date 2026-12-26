@@ -31,6 +31,7 @@ Then open http://localhost:8000. There is nothing to install or build.
 
 The number in the bottom right corner of the page (`#ver` in `index.html`) goes up with each release, so you can tell which one you are looking at.
 
+- **Version 5:** Copy a color from any surface to any other.
 - **Version 4:** Dark and shaded colors are truer. They used to come out too dark and too brown.
 - **Version 3:** A Help tab that explains every option and how to make panel files. PoquitoWare branding.
 - **Version 2:** The picture no longer freezes while you walk in a large window. Short pauses no longer make it blocky.
