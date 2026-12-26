@@ -347,7 +347,7 @@ function walkPath(n, longest) {
   return Array.from({ length: frames }, (_, i) => at(i));
 }
 const FPS = 30, CODECS = [['avc1.640028', 'avc'], ['avc1.4d0028', 'avc'], ['avc1.42e028', 'avc'], ['vp09.00.40.08', 'vp9']];
-async function film({ w = 1920, h = 1080, spp = 8, frames = 0, longest = 30 } = {}) {
+async function film({ w = 1920, h = 1080, spp = 16, frames = 0, longest = 30 } = {}) {
   let codec, conf; for (const c of CODECS) { conf = { codec: c[0], width: w, height: h, bitrate: 12e6, framerate: FPS, ...(c[1] === 'avc' ? { avc: { format: 'avc' } } : {}) }; try { if ((await VideoEncoder.isConfigSupported(conf)).supported) { codec = c[1]; break; } } catch { } }
   if (!codec) throw Error('codec');
   const btn = $('#film'), rest = ['#pane header', '#tabs', '#body', '#keep', '#link', '#still', '#views', '#pad', '#view', '#read'].map(q => $(q)), own = cam; let T, enc, bad = null, t0 = 0;

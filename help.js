@@ -68,7 +68,7 @@ const HELP = (() => {
       ['Keep version', 'Stores the design with a small picture in the Versions tab. Opening one leaves you standing where you are.'],
       ['Save 4K still', 'Makes a large, clean picture of what you see now. It can take a while on a modest computer. Click the button again to cancel.'],
       ['Copy link', 'Makes a web address that opens this exact design on the website, seen from where you are standing. Anyone with the link can open it, walk around and change their own copy. It never changes yours. Your own panel drawing is too large for a link, so send a scene file instead.'],
-      ['Save video', 'Films one walk around the art as an MP4 of up to 30 seconds. It can take several minutes, so keep the page in front until it finishes. Then you can watch it and save it. Click the button again to cancel.'],
+      ['Save video', 'Films one walk around the art as an MP4 of up to 30 seconds. It usually takes a few minutes, so keep the page in front until it finishes. Then you can watch it and save it. Click the button again to cancel.'],
       ['Save scene file, Open scene', 'A scene file holds the whole setup, including your panel design. Use it as a backup, to move to another computer, or to send to someone.'],
       ['Start over', 'Goes back to the starting scene. The undo arrow at the top brings yours back.']
     ])],
