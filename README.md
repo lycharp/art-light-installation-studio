@@ -23,6 +23,13 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. There is nothing to install or build.
 
+## Versions
+
+The number in the bottom right corner of the page (`#ver` in `index.html`) goes up with each release, so you can tell which one you are looking at.
+
+- **Version 2:** The picture no longer freezes while you walk in a large window. Short pauses no longer make it blocky.
+- **Version 1:** First release.
+
 ## Files
 
 | File | What it holds |

@@ -61,15 +61,16 @@ function program(fsrc) { const p = gl.createProgram(), sh = (t, s) => { const x 
   const a = sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){vec2 p=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*4.-1.;gl_Position=vec4(p,0.,1.);}'), b = sh(gl.FRAGMENT_SHADER, fsrc); gl.linkProgram(p);
   const u = {}; return { p, done: () => !par || gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR), check() { if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw Error((gl.getShaderInfoLog(a) || '') + (gl.getShaderInfoLog(b) || '') + gl.getProgramInfoLog(p)); }, u: n => n in u ? u[n] : u[n] = gl.getUniformLocation(p, n) }; }
 let fmt = null;
-function target(w, h) { const mk = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, fmt[0], w, h, 0, gl.RGBA, fmt[1], null); for (const k of ['MIN', 'MAG']) gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${k}_FILTER`], gl.NEAREST); for (const k of 'ST') gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_WRAP_${k}`], gl.CLAMP_TO_EDGE); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f }; };
-  return { w, h, a: mk(), b: mk(), n: 0 }; }
+function target(w, h, f = fmt) { const mk = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, f[0], w, h, 0, gl.RGBA, f[1], null); for (const k of ['MIN', 'MAG']) gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${k}_FILTER`], gl.NEAREST); for (const k of 'ST') gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_WRAP_${k}`], gl.CLAMP_TO_EDGE); const b = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, b); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f: b }; };
+  return { w, h, W: w, H: h, a: mk(), b: mk(), n: 0 }; }
 const drop = T => { if (T) for (const x of [T.a, T.b]) { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); } };
 let trace, bounce, blur, lmS, lmSum = 0, show, maskTex, lo, hiT, lmT, compiled = false;
 // Work is cut into small pieces, one in flight at a time, sized from how long the last one took, so a modest graphics chip never stalls.
-let fence = null, sentAt = 0, sent = 0, pxCap = Math.min(2.5e6, Math.max(20000, 2 * store.get('studio-px') || 2.5e6)), px = Math.min(16000, pxCap);
-function mark(n) { fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); sentAt = performance.now(); sent = n; }
-function idle() { if (!fence) return true; if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false; gl.deleteSync(fence); fence = null; const t = performance.now() - sentAt;
-  if (t > 30) px = Math.max(3000, px * (t > 90 ? .4 : .75)); else if (sent > px * .3 && t < 24) px = Math.min(pxCap, px * 1.35); return true; }
+let fence = null, sentAt = 0, sent = 0, looks = 0, slow = 0, pxCap = Math.min(2.5e6, Math.max(20000, 2 * store.get('studio-px') || 2.5e6)), px = Math.min(16000, pxCap);
+function mark(n) { fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); sentAt = performance.now(); sent = n; looks = 0; }
+function idle() { if (!fence) return true; const t = performance.now() - sentAt; looks++; if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED && t < 2000) return false; gl.deleteSync(fence); fence = null;
+  // A long wait with few looks means the page was paused, not that drawing was slow. So one slow piece is taken as a hiccup, and only several in a row as a trend.
+  if (t > 40 || t > 30 && looks > 2) { slow += looks > 2 ? 2 : 1; if (slow > 3) px = Math.max(3000, px * (t > 90 ? .5 : .75)); } else { slow = 0; if (sent > px * .3 && (t < 24 || looks < 2)) px = Math.min(pxCap, px * 1.35); } return true; }
 function setup() {
   if (gl.getExtension('EXT_color_buffer_float')) fmt = [gl.RGBA32F, gl.FLOAT]; else if (gl.getExtension('EXT_color_buffer_half_float')) fmt = [gl.RGBA16F, gl.HALF_FLOAT]; else throw Error('no float targets');
   const src = $('#fs').textContent.trim(); trace = program(src); bounce = program(src.replace('\n', '\n#define BOUNCE\n')); show = program($('#ds').textContent); blur = program($('#bs').textContent); maskTex = gl.createTexture(); gl.bindVertexArray(gl.createVertexArray()); lo = hiT = lmT = lmS = null; lmKey = ''; fence = null; compiled = false; dirty = true; ok = true; $('#wait').hidden = false; $('#stop').hidden = true;
@@ -94,12 +95,12 @@ function pass(pr, T, spp, ns, wt, y, h) { // refine rows y..y+h of a target
   gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y, T.w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
   if (y + h >= T.h) { [T.a, T.b] = [T.b, T.a]; T.n++; }
 }
-function present(T, fb, w, h, clean = 0) { gl.useProgram(show.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.a.t); gl.uniform1i(show.u('t'), 0); gl.uniform2f(show.u('res'), w, h); gl.uniform1f(show.u('ex'), exposure()); gl.uniform1f(show.u('clean'), clean); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+function present(T, fb, w, h, clean = 0) { gl.useProgram(show.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.a.t); gl.uniform1i(show.u('t'), 0); gl.uniform2f(show.u('res'), w, h); gl.uniform2f(show.u('sz'), T.w, T.h); gl.uniform1f(show.u('ex'), exposure()); gl.uniform1f(show.u('clean'), clean); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 
 let movedAt = 0, last = 0, exporting = false, keys = new Set(), raf = 0;
 const MAX = 500;
 function size() { const r = $('#stage').getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 1.5), w = Math.max(2, Math.round(r.width * k)), h = Math.max(2, Math.round(r.height * k)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; touch(); } }
-function fit(T, k) { const w = Math.max(2, Math.round(cv.width * k)), h = Math.max(2, Math.round(cv.height * k)); if (T && T.w === w && T.h === h) return T; drop(T); return target(w, h); }
+function fit(T, k, f) { const w = Math.max(2, Math.round(cv.width * k)), h = Math.max(2, Math.round(cv.height * k)); if (!T || T.W !== cv.width || T.H !== cv.height) { drop(T); T = target(cv.width, cv.height, f); } T.w = w; T.h = h; return T; } // the memory is set aside once per window size, and smaller pictures use part of it
 const scaleFor = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Math.sqrt(n / (cv.width * cv.height)) * 8) / 8)); // in eighths, so targets are rarely remade
 function touch() { dirty = true; movedAt = performance.now(); }
 function band(pr, T, n, spp = 1, ns = 1, wt = 1 / (T.n + 1)) { T.row = T.row || 0; const h = Math.max(1, Math.min(T.h - T.row, Math.floor(n / T.w / spp))); pass(pr, T, spp, ns, wt, T.row, h); T.row += h; if (T.row >= T.h) { T.row = 0; return h * T.w * spp; } return -h * T.w * spp; } // negative while a pass is unfinished
@@ -115,12 +116,13 @@ function frame(now) {
   if (!compiled) { if (![trace, bounce, blur, show].every(p => p.done())) return; try { trace.check(); bounce.check(); blur.check(); show.check(); } catch (e) { console.error(e); ok = false; $('#wait').hidden = true; $('#nogl').hidden = false; return; } compiled = true; dirty = true; }
   const dt = Math.min(100, now - last); last = now; walk(dt / 1000);
   if (!idle()) return;
-  const still = now - movedAt > 180;
-  if (dirty) { prepare(); lo = fit(lo, scaleFor(px * .6, .125, 1)); lo.n = 0; lo.row = 0; lo.seed = (now | 0) % 9973; if (hiT) { hiT.n = 0; hiT.row = 0; } dirty = false; }
-  let used = bounceStep(settled() && still ? px * .3 : px * .5);
+  const still = now - movedAt > 180, share = settled() ? .8 : .5;
+  // A started picture is always finished, or nothing would ever reach the screen while the visitor keeps moving.
+  if (dirty && !(lo && lo.row && lo.W === cv.width && lo.H === cv.height)) { prepare(); lo = fit(lo, scaleFor(px * share * 1.5, .25, 1), [gl.RGBA16F, gl.HALF_FLOAT]); lo.n = 0; lo.row = 0; lo.seed = (now | 0) % 9973; if (hiT) { hiT.n = 0; hiT.row = 0; } dirty = false; }
+  let used = bounceStep(settled() ? still ? px * .3 : px * .2 : px * .5);
   if (!lmT.n) return mark(used);
   if (!still || !settled() || lo.n < 6) { // moving, or light still settling
-    if (still && lo.n >= 12 && !settled()) lo.n = 1; const area = lo.w * lo.h, spp = Math.max(1, Math.min(4, Math.floor(px * .6 / area))), d = band(trace, lo, Math.max(px * .6, area / 4), spp, 4); used += Math.abs(d);
+    if (still && lo.n >= 12 && !settled()) lo.n = 1; const area = lo.w * lo.h, spp = Math.max(1, Math.min(4, Math.floor(px * share / area))), d = band(trace, lo, Math.max(px * share, area / 4), spp, 4); used += Math.abs(d);
     if (d > 0) { present(lo, null, cv.width, cv.height, lo.n * spp < 6 ? 1 : 0); $('#wait').hidden = true; } return mark(used); }
   if (!hiT || !hiT.n && !hiT.row) hiT = fit(hiT, scaleFor(px * 8, .375, 1)); if (hiT.n >= MAX) return used ? mark(used) : 0;
   const d = band(trace, hiT, px, 1, 2); used += Math.abs(d); if (d > 0 && hiT.n >= 6) present(hiT, null, cv.width, cv.height); mark(used);
