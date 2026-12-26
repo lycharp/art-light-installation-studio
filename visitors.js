@@ -61,9 +61,9 @@ const Visitors = (() => {
     cast.forEach((c, k) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, k, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, c.pic)); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   }
   // Poses whoever moved and sends them to the graphics chip. Call only between pictures.
-  function send(g, u, count) {
+  function send(g, u, count, eye) { // someone right in front of the camera is left out of the picture, but still casts a shadow
     const n = cast ? Math.min(count, walkers.length) : 0; g.uniform1i(u('people'), n); ['pv', 'pb', 'pt', 'pu', 'pic'].forEach((k, i) => g.uniform1i(u(k), 3 + i)); if (!n) return;
-    if (!tex) setup(g); g.uniform3i(u('prow'), rows.v, rows.n, rows.t); g.uniform3fv(u('pp'), new Float32Array(walkers.slice(0, n).flatMap(w => [w.x, 0, w.z]).concat(Array(12).fill(0)).slice(0, 12)));
+    if (!tex) setup(g); g.uniform3i(u('prow'), rows.v, rows.n, rows.t); g.uniform3fv(u('pp'), new Float32Array(walkers.slice(0, n).flatMap(w => [w.x, eye && Math.hypot(w.x - eye[0], w.z - eye[1]) < .9 ? 1 : 0, w.z]).concat(Array(12).fill(0)).slice(0, 12)));
     walkers.slice(0, n).forEach((w, k) => { const c = cast[k], key = [w.x, w.z, w.yaw, w.w, w.phase, w.idle].join(); if (key === c.shown) return; c.shown = key; pose(k, w); g.activeTexture(g.TEXTURE7); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
       g.bindTexture(g.TEXTURE_2D, tex.v); g.texSubImage2D(g.TEXTURE_2D, 0, 0, k * rows.v, WIDE, rows.v, g.RGBA, g.FLOAT, c.V); g.bindTexture(g.TEXTURE_2D, tex.b); g.texSubImage2D(g.TEXTURE_2D, 0, 0, k * rows.n, WIDE, rows.n, g.RGBA, g.FLOAT, c.B); });
   }
@@ -79,11 +79,12 @@ const Visitors = (() => {
   const free = (o, R) => Math.abs(o.x) <= R.W / 2 - .4 && Math.abs(o.z) <= R.D / 2 - .4 && (R.flat ? o.z >= R.art[1] + .9 : Math.hypot(o.x - R.art[0], o.z - R.art[1]) >= R.round);
   const facing = (o, R) => Math.atan2(R.art[0] - o.x, R.art[1] - o.z);
   function stand(R) { // set places for a still scene, each in a different moment of standing
-    walkers = [[-.27, -.16, .1], [.3, -.27, .45], [.34, .14, .7], [-.33, .2, .3]].map(([x, z, idle]) => { const o = keepIn({ x: R.W * x, z: R.D * z + (R.flat ? 1 : 0) }, R); return { ...o, yaw: facing(o, R), w: 0, phase: 0, idle, wait: 1 + idle * 6, goal: null, tired: 0 }; });
+    walkers = [[-.27, -.16, .1], [.3, -.27, .45], [.34, .14, .7], [-.33, .2, .3]].map(([x, z, idle]) => { const o = { x: R.W * x, z: R.D * z + (R.flat ? 1 : 0) }, far = Math.hypot(o.x - R.art[0], o.z - R.art[1]), k = R.flat ? 1 : Math.min(1, (R.round + .3 + idle) / far); o.x = R.art[0] + (o.x - R.art[0]) * k; o.z = R.art[1] + (o.z - R.art[1]) * k; keepIn(o, R); // near the art, so the walk around it passes behind them
+      return { ...o, yaw: facing(o, R), w: 0, phase: 0, idle, wait: 1 + idle * 6, goal: null, tired: 0 }; });
   }
   function pick(me, R) { // a free spot with a view of the art
     for (let i = 0; i < 30; i++) {
-      const g = R.flat ? { x: R.art[0] + (Math.random() - .5) * 2 * (R.round + 1), z: R.art[1] + 1.5 + Math.random() * 3 } : (a => { const d = R.round + .3 + Math.random() * 2; return { x: R.art[0] + Math.cos(a) * d, z: R.art[1] + Math.sin(a) * d }; })(Math.random() * 6.283);
+      const g = R.flat ? { x: R.art[0] + (Math.random() - .5) * 2 * (R.round + 1), z: R.art[1] + 1.5 + Math.random() * 3 } : (a => { const d = R.round + .3 + Math.random() * 1.3; return { x: R.art[0] + Math.cos(a) * d, z: R.art[1] + Math.sin(a) * d }; })(Math.random() * 6.283);
       if (free(g, R) && near(g, me) > 1.2 && walkers.every(o => o === me || near(g, o.goal || o) > 1.2) && (!R.eye || Math.hypot(g.x - R.eye[0], g.z - R.eye[1]) > 1.5)) return g;
     } return null;
   }

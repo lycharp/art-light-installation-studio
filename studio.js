@@ -88,7 +88,7 @@ function uniforms(pr) {
   const l3 = a => { const f = new Float32Array(12); a.forEach((x, i) => f.set(x, i * 3)); return f; };
   gl.uniform1i(u('nl'), G.L.length); gl.uniform3fv(u('lp'), l3(G.L)); gl.uniform3fv(u('ld'), l3(G.dir)); gl.uniform1f(u('lr'), S.src / 2000); gl.uniform1f(u('li'), G.I); gl.uniform1f(u('cosO'), G.cosO); gl.uniform3fv(u('lc'), kelvin(G.K)); gl.uniform1f(u('showB'), S.form === 'flat' ? 0 : 1); gl.uniform1f(u('bClamp'), 12 / exposure());
   const cw = new Float32Array(18);['left', 'right', 'back', 'front', 'floor', 'ceil'].forEach((k, i) => cw.set(lin(S[k]), i * 3)); gl.uniform3fv(u('colW'), cw); gl.uniform3fv(u('outer'), lin(S.outer)); gl.uniform3fv(u('inner'), lin(S.inner)); gl.uniform1f(u('gloss'), S.gloss / 100); gl.uniform1f(u('finish'), S.finish);
-  if (pr === trace) Visitors.send(gl, u, S.people); gl.uniform4fv(u('wire'), G.wire ? [...G.wire, 1] : [0, 0, 0, 0]);
+  if (pr === trace) Visitors.send(gl, u, S.people, cam.out ? null : cam.p.filter((v, i) => i !== 1)); gl.uniform4fv(u('wire'), G.wire ? [...G.wire, 1] : [0, 0, 0, 0]);
   gl.uniform1i(u('mask'), 0); gl.uniform1i(u('prev'), 1); gl.uniform1i(u('lm'), 2);
 }
 function pass(pr, T, spp, ns, wt, y, h) { // refine rows y..y+h of a target
@@ -97,13 +97,15 @@ function pass(pr, T, spp, ns, wt, y, h) { // refine rows y..y+h of a target
   gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y, T.w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
   if (y + h >= T.h) { [T.a, T.b] = [T.b, T.a]; T.n++; }
 }
-function present(T, fb, w, h, clean = 0) { gl.useProgram(show.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.a.t); gl.uniform1i(show.u('t'), 0); gl.uniform2f(show.u('res'), w, h); gl.uniform2f(show.u('sz'), T.w, T.h); gl.uniform3fv(show.u('wb'), balance()); gl.uniform1f(show.u('ex'), exposure()); gl.uniform1f(show.u('clean'), clean); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+function present(T, fb, w, h) { gl.useProgram(show.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.a.t); gl.uniform1i(show.u('t'), 0); gl.uniform2f(show.u('res'), w, h); gl.uniform2f(show.u('sz'), T.w, T.h); gl.uniform3fv(show.u('wb'), balance()); gl.uniform1f(show.u('ex'), exposure()); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 
 let movedAt = 0, last = 0, exporting = false, filming = false, keys = new Set(), raf = 0;
 const MAX = 500;
 function size() { if (filming) return; const r = $('#stage').getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 1.5), w = Math.max(2, Math.round(r.width * k)), h = Math.max(2, Math.round(r.height * k)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; touch(); } }
 function fit(T, k, f) { const w = Math.max(2, Math.round(cv.width * k)), h = Math.max(2, Math.round(cv.height * k)); if (!T || T.W !== cv.width || T.H !== cv.height) { drop(T); T = target(cv.width, cv.height, f); } T.w = w; T.h = h; return T; } // the memory is set aside once per window size, and smaller pictures use part of it
 const scaleFor = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Math.sqrt(n / (cv.width * cv.height)) * 8) / 8)); // in eighths, so targets are rarely remade
+// Sharpness changes only when it has to for a while, because going back and forth between two sizes looks like flicker.
+let scale = 0, unsure = 0; function steady(k, now) { if (k === scale) unsure = now; else if (Math.abs(k - scale) > .3 || now - unsure > 1200) { scale = k; unsure = now; } return scale; }
 function touch() { dirty = true; movedAt = performance.now(); }
 function band(pr, T, n, spp = 1, ns = 1, wt = 1 / (T.n + 1)) { T.row = T.row || 0; const h = Math.max(1, Math.min(T.h - T.row, Math.floor(n / T.w / spp))); pass(pr, T, spp, ns, wt, T.row, h); T.row += h; if (T.row >= T.h) { T.row = 0; return h * T.w * spp; } return -h * T.w * spp; } // negative while a pass is unfinished
 // Bounced light is stored on the surfaces, so walking around costs nothing and adds no grain. It is refreshed only when the design changes.
@@ -126,12 +128,13 @@ function frame(now) {
   if (!idle()) return; if (strolling()) { dirty = true; movedAt = now; }
   const still = now - movedAt > 180, share = settled() ? .8 : .5;
   // A started picture is always finished, or nothing would ever reach the screen while the visitor keeps moving.
-  if (dirty && !(lo && lo.row && lo.W === cv.width && lo.H === cv.height)) { if (strolling()) { place(); Visitors.step(Math.min(.1, (now - crowdAt) / 1000), space(true), S.people); } crowdAt = now; prepare(); lo = fit(lo, scaleFor(px * share * .7, .25, 1), [gl.RGBA16F, gl.HALF_FLOAT]); lo.n = 0; lo.row = 0; lo.seed = (now | 0) % 9973; if (hiT) { hiT.n = 0; hiT.row = 0; } dirty = false; }
+  if (dirty && !(lo && lo.row && lo.W === cv.width && lo.H === cv.height)) { if (strolling()) { place(); Visitors.step(Math.min(.1, (now - crowdAt) / 1000), space(true), S.people); } crowdAt = now; prepare(); lo = fit(lo, steady(scaleFor(px * share * .7, .25, 1), now), [gl.RGBA16F, gl.HALF_FLOAT]); lo.n = 0; lo.row = 0; lo.seed = 0; // the same grain every time, so what stands still looks still
+    if (hiT) { hiT.n = 0; hiT.row = 0; } dirty = false; }
   let used = bounceStep(settled() ? still ? px * .3 : px * .2 : px * .5);
   if (!lmT.n) return mark(used);
   if (!still || !settled() || lo.n < 6) { // moving, or light still settling
     if (still && lo.n >= 12 && !settled()) lo.n = 1; const area = lo.w * lo.h, spp = Math.max(1, Math.min(4, Math.floor(px * share / area))), d = band(trace, lo, Math.max(px * share, area / 4), spp, 4); used += Math.abs(d);
-    if (d > 0) { present(lo, null, cv.width, cv.height, lo.n * spp < 6 ? 1 : 0); $('#wait').hidden = true; } return mark(used); }
+    if (d > 0) { present(lo, null, cv.width, cv.height); $('#wait').hidden = true; } return mark(used); }
   if (!hiT || !hiT.n && !hiT.row) hiT = fit(hiT, scaleFor(px * 8, .375, 1)); if (hiT.n >= MAX) return used ? mark(used) : 0;
   const d = band(trace, hiT, px, 1, 2); used += Math.abs(d); if (d > 0 && hiT.n >= 6) present(hiT, null, cv.width, cv.height); mark(used);
 }
@@ -161,8 +164,8 @@ function artCenter() { const n = G.faces.length, m = G.faces.map(f => V.a(f.o, V
 function stroll(t) {
   const c = artCenter(), flat = S.form === 'flat', half = S.size * IN / 2, near = (flat ? .6 : half * 1.42) + .5, hx = G.W / 2 - .45, hz = G.D / 2 - .45;
   if (flat) { const off = Math.atan2(Math.sin(tour.a - Math.PI / 2), Math.cos(tour.a - Math.PI / 2)); if (Math.abs(off) > .95) tour.dir = -Math.sign(off); }
-  // far enough back to see the whole piece, inside the walls, and on the art's side of anyone standing (strolling visitors step aside instead)
-  let r = (flat ? 0 : half) + half * 1.5 / Math.tan(S.fov * Math.PI / 360) / Math.min(1, cv.width / cv.height); const ca = Math.cos(tour.a), sa = Math.sin(tour.a);
+  // far enough back that the piece takes up about a quarter of the picture's height, inside the walls, and on the art's side of anyone standing (strolling visitors step aside instead)
+  let r = Math.max(half * 2.5, half / (.26 * Math.tan(S.fov * Math.PI / 360) * Math.min(1, cv.width / cv.height))); const ca = Math.cos(tour.a), sa = Math.sin(tour.a);
   for (const [w, k] of [[(ca > 0 ? hx - c[0] : hx + c[0]), Math.abs(ca)], [(sa > 0 ? hz - c[2] : hz + c[2]), Math.abs(sa)]]) if (k > .01) r = Math.min(r, w / k);
   if (S.crowd !== 'walk') for (const p of Visitors.walkers.slice(0, S.people)) { const x = p.x - c[0], z = p.z - c[2], R = Math.hypot(x, z), d = Math.abs(Math.atan2(Math.sin(Math.atan2(z, x) - tour.a), Math.cos(Math.atan2(z, x) - tour.a))); if (d * R < 1.8 && r > R - .8) r = R - .8 >= near ? R - .8 : Math.max(r, R + .8); }
   r = Math.max(near, r); const ease = k => 1 - Math.exp(-t * k);
@@ -352,7 +355,7 @@ function walkPath(n, longest) {
   return Array.from({ length: frames }, (_, i) => at(i));
 }
 const FPS = 30, CODECS = [['avc1.640028', 'avc'], ['avc1.4d0028', 'avc'], ['avc1.42e028', 'avc'], ['vp09.00.40.08', 'vp9']];
-async function film({ w = 1920, h = 1080, spp = 16, frames = 0, longest = 30, first = 0, clean = 0, still = false } = {}) {
+async function film({ w = 1920, h = 1080, spp = 16, frames = 0, longest = 30, first = 0, still = false } = {}) {
   let codec, conf; for (const c of CODECS) { conf = { codec: c[0], width: w, height: h, bitrate: 12e6, framerate: FPS, ...(c[1] === 'avc' ? { avc: { format: 'avc' } } : {}) }; try { if ((await VideoEncoder.isConfigSupported(conf)).supported) { codec = c[1]; break; } } catch { } }
   if (!codec) throw Error('codec');
   const btn = $('#film'), rest = ['#pane header', '#tabs', '#body', '#keep', '#link', '#still', '#views', '#pad', '#view', '#read'].map(q => $(q)), own = cam; let T, enc, bad = null, t0 = 0;
@@ -367,7 +370,7 @@ async function film({ w = 1920, h = 1080, spp = 16, frames = 0, longest = 30, fi
     for (let i = 0; i < path.length; i++) {
       await wait(); cam = path[still ? 0 : i]; if (strolling()) Visitors.step(1 / FPS, space(true), S.people); uniforms(trace); T.n = 0; T.row = 0; T.seed = 0;
       for (let d = 0; d <= 0;) { if (stopStill) return null; d = band(trace, T, px, spp, 4); mark(Math.abs(d)); await wait(); }
-      present(T, null, w, h, clean); const f = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(f, { keyFrame: i % (FPS * 2) === 0 }); f.close();
+      present(T, null, w, h); const f = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(f, { keyFrame: i % (FPS * 2) === 0 }); f.close();
       while (enc.encodeQueueSize > 3 && !bad) await tick();
       const left = (performance.now() - t0) / (i + 1) * (path.length - i - 1) / 60000; btn.textContent = `Cancel, ${Math.floor((i + 1) / path.length * 100)}%` + (i < 5 ? '' : left < 1 ? ', under a minute' : `, ${Math.ceil(left)} min left`);
     }
