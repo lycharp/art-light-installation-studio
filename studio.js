@@ -352,22 +352,22 @@ function walkPath(n, longest) {
   return Array.from({ length: frames }, (_, i) => at(i));
 }
 const FPS = 30, CODECS = [['avc1.640028', 'avc'], ['avc1.4d0028', 'avc'], ['avc1.42e028', 'avc'], ['vp09.00.40.08', 'vp9']];
-async function film({ w = 1920, h = 1080, spp = 16, frames = 0, longest = 30 } = {}) {
+async function film({ w = 1920, h = 1080, spp = 16, frames = 0, longest = 30, first = 0, clean = 0, still = false } = {}) {
   let codec, conf; for (const c of CODECS) { conf = { codec: c[0], width: w, height: h, bitrate: 12e6, framerate: FPS, ...(c[1] === 'avc' ? { avc: { format: 'avc' } } : {}) }; try { if ((await VideoEncoder.isConfigSupported(conf)).supported) { codec = c[1]; break; } } catch { } }
   if (!codec) throw Error('codec');
   const btn = $('#film'), rest = ['#pane header', '#tabs', '#body', '#keep', '#link', '#still', '#views', '#pad', '#view', '#read'].map(q => $(q)), own = cam; let T, enc, bad = null, t0 = 0;
   exporting = filming = true; stopStill = false; endTour(); explain(false); rest.forEach(e => e.inert = true); btn.textContent = 'Cancel, getting ready';
   const tick = () => new Promise(r => setTimeout(r, 2)), wait = async () => { while (!idle()) { await tick(); if (!ok) throw Error('stopped'); } if (bad) throw bad; };
   try {
-    await wait(); cv.width = w; cv.height = h; prepare(); const path = walkPath(frames, longest); T = target(w, h, [gl.RGBA16F, gl.HALF_FLOAT]); T.film = true;
+    await wait(); cv.width = w; cv.height = h; prepare(); const path = walkPath(frames, longest).slice(0, first || undefined); T = target(w, h, [gl.RGBA16F, gl.HALF_FLOAT]); T.film = true;
     const mux = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec, width: w, height: h, frameRate: FPS }, fastStart: 'in-memory' });
     enc = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: e => bad = e }); enc.configure(conf);
     while (lmAge < 200 && !stopStill) { await wait(); mark(bounceStep(px)); }
     $('#wait').hidden = true; t0 = performance.now();
     for (let i = 0; i < path.length; i++) {
-      await wait(); cam = path[i]; if (strolling()) Visitors.step(1 / FPS, space(true), S.people); uniforms(trace); T.n = 0; T.row = 0; T.seed = i * 7 % 9973;
+      await wait(); cam = path[still ? 0 : i]; if (strolling()) Visitors.step(1 / FPS, space(true), S.people); uniforms(trace); T.n = 0; T.row = 0; T.seed = 0;
       for (let d = 0; d <= 0;) { if (stopStill) return null; d = band(trace, T, px, spp, 4); mark(Math.abs(d)); await wait(); }
-      present(T, null, w, h, 1); const f = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(f, { keyFrame: i % (FPS * 2) === 0 }); f.close();
+      present(T, null, w, h, clean); const f = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(f, { keyFrame: i % (FPS * 2) === 0 }); f.close();
       while (enc.encodeQueueSize > 3 && !bad) await tick();
       const left = (performance.now() - t0) / (i + 1) * (path.length - i - 1) / 60000; btn.textContent = `Cancel, ${Math.floor((i + 1) / path.length * 100)}%` + (i < 5 ? '' : left < 1 ? ', under a minute' : `, ${Math.ceil(left)} min left`);
     }

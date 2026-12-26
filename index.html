@@ -118,11 +118,14 @@ float cap(vec3 ro,vec3 rd,vec3 a,vec3 b,float r){vec3 ba=b-a,oa=ro-a;float bb=do
  float A=bb-bd*bd,B=bb*ro2-bo*bd,C=bb*oo-bo*bo-r*r*bb,h=B*B-A*C;if(h<0.)return -1.;float t=(-B-sqrt(h))/max(A,1e-9),y=bo+t*bd;
  if(y>0.&&y<bb)return t;vec3 oc=y<=0.?oa:ro-b;B=dot(rd,oc);C=dot(oc,oc)-r*r;h=B*B-C;return h>0.?-B-sqrt(h):-1.;}
 float sph(vec3 ro,vec3 rd,vec3 c,float r){vec3 q=ro-c;float b=dot(q,rd),h=b*b-dot(q,q)+r*r;return h<0.?-1.:-b-sqrt(h);}
-int face(vec3 ro,vec3 rd,inout float best,bool any){int k=-1;for(int i=0;i<nf;i++){float dn=dot(rd,fn[i]);if(abs(dn)<1e-6)continue;
+// How much of a patch g wide around q is metal. Fine patterns blend smoothly this way, where single points would land on metal or air by chance and flicker.
+float metal(int i,vec2 q,float d,float g){float s=2.*g*rep/fm[i].z*float(textureSize(mask,0).x),m=textureLod(mask,((q-fm[i].xy)/fm[i].zw+.5)*rep,log2(max(1.,s))).r;
+ return 1.-(1.-clamp((m-.5)*max(1.,min(8.,1./max(s,.01)))+.5,0.,1.))*smoothstep(frameW-g,frameW+g,d);}
+int face(vec3 ro,vec3 rd,inout float best,float px,float t0,inout float cover){int k=-1;for(int i=0;i<nf;i++){float dn=dot(rd,fn[i]);if(abs(dn)<1e-6)continue;
  float t=dot(fo[i]-ro,fn[i])/dn;if(t<1e-3||t>=best)continue;vec3 p=ro+rd*t-fo[i];vec2 q=vec2(dot(p,fu[i]),dot(p,fv[i]));float d=1e3;
  for(int e=0;e<5;e++){vec3 E=fe[i*5+e];d=min(d,E.x*q.x+E.y*q.y+E.z);}if(d<0.)continue;
- if(d>frameW){vec2 u=(q-fm[i].xy)/fm[i].zw+.5;if(textureLod(mask,fract(u*rep),0.).r<.5)continue;}
- best=t;k=i;if(any)return k;}return k;}
+ float c=1.;if(px>0.)c=metal(i,q,d,(t0+t)*px/sqrt(max(abs(dn),.04)));else if(d>frameW){vec2 u=(q-fm[i].xy)/fm[i].zw+.5;if(textureLod(mask,fract(u*rep),0.).r<.5)continue;}
+ if(c<.01)continue;best=t;k=i;cover=c;}return k;}
 #ifndef BOUNCE
 // Visitors: real triangles in a tree of boxes. A missed box skips its whole branch.
 ivec2 at(int i,int row){return ivec2(i&1023,row+(i>>10));}
@@ -138,8 +141,8 @@ vec3 dir(float w){float z=floor(w/1048576.);w-=z*1048576.;float y=floor(w/1024.)
 #endif
 // Share of light that gets through the panels along one ray. w is how fast the ray's own patch of the bulb widens with distance.
 // The pattern is averaged over that patch, so a soft shadow edge comes out smooth instead of as scattered dots.
-float through(vec3 ro,vec3 rd,float mx,float w){float T=1.;for(int i=0;i<nf;i++){float dn=dot(rd,fn[i]);if(abs(dn)<1e-6)continue;
- float t=dot(fo[i]-ro,fn[i])/dn;if(t<1e-3||t>=mx)continue;vec3 p=ro+rd*t-fo[i];vec2 q=vec2(dot(p,fu[i]),dot(p,fv[i]));float d=1e3,g=max(w*t,1e-5);
+float through(vec3 ro,vec3 rd,float mx,float w,float px){float T=1.;for(int i=0;i<nf;i++){float dn=dot(rd,fn[i]);if(abs(dn)<1e-6)continue;
+ float t=dot(fo[i]-ro,fn[i])/dn;if(t<1e-3||t>=mx)continue;vec3 p=ro+rd*t-fo[i];vec2 q=vec2(dot(p,fu[i]),dot(p,fv[i]));float d=1e3,g=max(w*t+px*(1.-t/mx),1e-5);
  for(int e=0;e<5;e++){vec3 E=fe[i*5+e];d=min(d,E.x*q.x+E.y*q.y+E.z);}
  float edge=nf==1?smoothstep(-g,g,d):step(0.,d);if(edge<=0.)continue;
  float lod=log2(max(1.,2.*g*rep/fm[i].z*float(textureSize(mask,0).x))),m=textureLod(mask,((q-fm[i].xy)/fm[i].zw+.5)*rep,lod).r;
@@ -150,22 +153,22 @@ float through(vec3 ro,vec3 rd,float mx,float w){float T=1.;for(int i=0;i<nf;i++)
 #endif
  return T;}
 // Sample k of c spread evenly over the bulb, turned by rot.
-vec3 light(int i,vec3 p,vec3 n,int k,int c0,float rot){vec3 d=lp[i]-p;vec3 L=normalize(d),a=normalize(abs(L.y)<.9?cross(L,vec3(0.,1.,0.)):cross(L,vec3(1.,0.,0.))),b=cross(L,a);
+vec3 light(int i,vec3 p,vec3 n,int k,int c0,float rot,float px){vec3 d=lp[i]-p;vec3 L=normalize(d),a=normalize(abs(L.y)<.9?cross(L,vec3(0.,1.,0.)):cross(L,vec3(1.,0.,0.))),b=cross(L,a);
  float N=float(c0),r=lr*sqrt((float(k)+mix(R(),.5,pre))/N)*mix(1.,sqrt(1.-1./N),pre),q=rot+float(k)*2.3999632;d+=a*r*cos(q)+b*r*sin(q);float D=length(d);L=d/D;float c=dot(n,L);if(c<=0.)return vec3(0.);
- float sp=cosO<-1.?1.:smoothstep(cosO-.06,cosO+.06,dot(-L,ld[i]));if(sp<=0.)return vec3(0.);sp*=through(p+n*2e-3,L,D-1e-3,pre*lr/(D*sqrt(N)));return lc*li*sp*c/(D*D*3.14159265);}
-struct Hit{float t,off;vec3 n,al;float g,mir;int tile;vec2 uv;};
-Hit hit(vec3 ro,vec3 rd){Hit H;vec3 h=vec3(room.x/2.,room.y,room.z/2.),lo=vec3(-h.x,0.,-h.z),iv=1./rd,t3=max((lo-ro)*iv,(h-ro)*iv);float t=min(min(t3.x,t3.y),t3.z);int m;vec3 n;
+ float sp=cosO<-1.?1.:smoothstep(cosO-.06,cosO+.06,dot(-L,ld[i]));if(sp<=0.)return vec3(0.);sp*=through(p+n*2e-3,L,D-1e-3,pre*lr/(D*sqrt(N)),px);return lc*li*sp*c/(D*D*3.14159265);}
+struct Hit{float t,off,cover;vec3 n,al;float g,mir;int tile;vec2 uv;};
+Hit hit(vec3 ro,vec3 rd,float px,float t0){Hit H;vec3 h=vec3(room.x/2.,room.y,room.z/2.),lo=vec3(-h.x,0.,-h.z),iv=1./rd,t3=max((lo-ro)*iv,(h-ro)*iv);float t=min(min(t3.x,t3.y),t3.z);int m;vec3 n;
  vec3 q=(ro+rd*t-lo)/room;
  if(t==t3.x){m=rd.x<0.?0:1;n=vec3(-sign(rd.x),0.,0.);H.uv=q.zy;}else if(t==t3.y){m=rd.y<0.?4:5;n=vec3(0.,-sign(rd.y),0.);H.uv=q.xz;}else{m=rd.z<0.?2:3;n=vec3(0.,0.,-sign(rd.z));H.uv=q.xy;}
  H.al=colW[m];H.g=m==4?gloss:0.;H.mir=0.;H.tile=m;H.off=2e-3;
- int k=face(ro,rd,t,false);if(k>=0){n=fn[k];bool ins=dot(rd,n)>0.;if(ins)n=-n;H.al=ins?inner:outer;H.g=finish>.5?.9:.15;H.mir=finish>1.5?.88:0.;
+ float cover=1.;int k=face(ro,rd,t,px,t0,cover);H.cover=cover;if(k>=0){n=fn[k];bool ins=dot(rd,n)>0.;if(ins)n=-n;H.al=ins?inner:outer;H.g=finish>.5?.9:.15;H.mir=finish>1.5?.88:0.;
   vec3 p=ro+rd*t-fo[k];H.uv=(vec2(dot(p,fu[k]),dot(p,fv[k]))-fm[k].xy)/(fm[k].z+2.*frameW)+.5;H.tile=6+k*2+(ins?1:0);}
 #ifndef BOUNCE
  vec4 v;bool on=false;for(int i=0;i<people;i++)if(person(i,ro,rd,t,v,false))on=true;
  if(on){int k=int(v.w);uvec4 T=texelFetch(pt,at(int(v.z),k*prow.z),0);vec3 w=vec3(1.-v.x-v.y,v.xy);vec4 A=texelFetch(pv,at(int(T.x),k*prow.x),0),B=texelFetch(pv,at(int(T.y),k*prow.x),0),C=texelFetch(pv,at(int(T.z),k*prow.x),0);
   vec2 m=texelFetch(pu,at(int(T.x),k*prow.x),0).xy*w.x+texelFetch(pu,at(int(T.y),k*prow.x),0).xy*w.y+texelFetch(pu,at(int(T.z),k*prow.x),0).xy*w.z;
   vec3 g=normalize(cross(B.xyz-A.xyz,C.xyz-A.xyz));if(dot(g,rd)>0.)g=-g;n=normalize(dir(A.w)*w.x+dir(B.w)*w.y+dir(C.w)*w.z);if(dot(n,g)<0.)n=-n;if(dot(n,rd)>-.02)n=normalize(n-rd*(dot(n,rd)+.02));
-  H.al=textureLod(pic,vec3(m,float(k)),max(0.,log2(t*tanF*1100./res.y))).rgb;H.g=0.;H.mir=0.;H.tile=-1;H.off=.012;}
+  H.al=textureLod(pic,vec3(m,float(k)),max(0.,log2(t*tanF*1100./res.y))).rgb;H.g=0.;H.mir=0.;H.tile=-1;H.off=.012;H.cover=1.;}
 #endif
  H.t=t;H.n=n;return H;}
 float fres(Hit H,vec3 rd){return H.mir>0.?H.mir:(.04+.96*pow(1.-abs(dot(H.n,rd)),5.))*H.g;}
@@ -173,9 +176,9 @@ vec3 glossy(Hit H,vec3 rd){return normalize(reflect(rd,H.n)+ball()*(H.tile==4?mi
 #ifdef BOUNCE
 // Light arriving at one point of a surface after at least one bounce. It does not depend on where the visitor stands.
 vec3 gather(vec3 ro,vec3 n){vec3 col=vec3(0.),th=vec3(1.),rd=normalize(n+ball()*.999);
- for(int b=0;b<4;b++){Hit H=hit(ro,rd);vec3 p=ro+rd*H.t+H.n*2e-3;
+ for(int b=0;b<4;b++){Hit H=hit(ro,rd,0.,0.);vec3 p=ro+rd*H.t+H.n*2e-3;
   if(R()<fres(H,rd)){rd=glossy(H,rd);if(dot(rd,H.n)<=0.)return col;if(H.mir>0.)th*=mix(vec3(.82),H.al,.35);ro=p;continue;}
-  th*=H.al;int i=min(int(R()*float(nl)),nl-1);col+=th*light(i,p,H.n,0,1,R()*6.2831853)*float(nl);rd=normalize(H.n+ball()*.999);ro=p;}
+  th*=H.al;int i=min(int(R()*float(nl)),nl-1);col+=th*light(i,p,H.n,0,1,R()*6.2831853,0.)*float(nl);rd=normalize(H.n+ball()*.999);ro=p;}
  return col;}
 void main(){ivec2 g=ivec2(gl_FragCoord.xy);int tile=g.x/40+(g.y/40)*8;if(tile>=6+2*nf){o=vec4(0.,0.,0.,1.);return;}
  s=uint(g.x)*1973u+uint(g.y)*9277u+uint(frame)*26699u+1u;R();R();s^=uint(g.y)*7919u;R();
@@ -196,17 +199,18 @@ vec3 around(vec3 p,vec3 n){vec3 q=clamp((p+vec3(room.x/2.,0.,room.z/2.))/room,0.
 float feet(vec3 p){float a=1.;for(int i=0;i<people;i++){vec2 d=p.xz-pp[i].xz;a*=1.-.6*exp(-dot(d,d)*9.);}return a;}
 // What the visitor sees: direct light, the stored bounced light, and up to two mirror-like reflections, all added every time.
 vec3 view(vec3 ro,vec3 rd,int si,float rot){vec3 col=vec3(0.),th=vec3(1.),h=vec3(room.x/2.,room.y,room.z/2.),lo=vec3(-h.x,0.,-h.z),iv=1./rd,t1=(lo-ro)*iv,t2=(h-ro)*iv,mn=min(t1,t2),mx=max(t1,t2);
- float cl=1e9;float ten=max(max(mn.x,mn.y),mn.z),tex=min(min(mx.x,mx.y),mx.z);if(tex<max(ten,0.))return col;if(ten>0.)ro+=rd*(ten+1e-3);
- for(int b=0;b<3;b++){Hit H=hit(ro,rd);
-  if(wire.w>0.){float w=cap(ro,rd,wire.xyz,vec3(wire.x,room.y,wire.z),.007);if(w>0.&&w<H.t)return col;}
+ float cl=1e9;float ten=max(max(mn.x,mn.y),mn.z),tex=min(min(mx.x,mx.y),mx.z),px=pre*tanF/(res.y*sqrt(float(spp))),t0=0.;if(tex<max(ten,0.))return col;if(ten>0.){ro+=rd*(ten+1e-3);t0=ten;}
+ int b=0;for(int j=0;j<9;j++){if(b>2)break;Hit H=hit(ro,rd,px,t0);float seen=t0+H.t;
+  if(wire.w>0.){vec2 a=ro.xz-wire.xz;float l=dot(rd.xz,rd.xz),w=-dot(a,rd.xz)/max(l,1e-9);if(w>0.&&w<H.t&&ro.y+rd.y*w>wire.y){float g=max((t0+w)*px,1e-4),d=length(a+rd.xz*w);th*=1.-clamp((.007+g-d)/(2.*g),0.,1.)*min(1.,.014/(2.*g)+step(g,.007));}}
   if(showB>0.){float w=sph(ro,rd,lp[0],max(lr,.012));if(w>1e-3&&w<H.t)return col+th*lc*min(li/(3.14159*lr*lr),min(bClamp,cl));}
-  vec3 p=ro+rd*H.t+H.n*H.off,e=vec3(0.);int m=b==0?ns:1,c=nl*m;for(int j=0;j<16;j++){if(j>=c)break;e+=light(j%nl,p,H.n,b==0?si*ns+j/nl:0,b==0?spp*ns:1,rot);}
-  float f=fres(H,rd);col+=th*min((1.-f)*H.al*(e/float(m)+(H.tile<0?around(p,H.n):bounced(H.tile,H.uv)*(H.tile==4?feet(p):1.))),vec3(cl));
-  th*=f;if(H.mir>0.)th*=mix(vec3(.82),H.al,.35);if(max(th.r,max(th.g,th.b))<.003)break;rd=glossy(H,rd);if(dot(rd,H.n)<=0.)break;if(H.tile==4)cl=min(cl,bClamp*mix(.12,1.,H.g*H.g*H.g));ro=p;}
+  vec3 p=ro+rd*H.t+H.n*H.off,e=vec3(0.);int m=b==0?ns:1,c=nl*m;for(int j=0;j<16;j++){if(j>=c)break;e+=light(j%nl,p,H.n,b==0?si*ns+j/nl:0,b==0?spp*ns:1,rot,seen*px);}
+  float f=fres(H,rd);vec3 lit=min((1.-f)*H.al*(e/float(m)+(H.tile<0?around(p,H.n):bounced(H.tile,H.uv)*(H.tile==4?feet(p):1.))),vec3(cl));
+  if(H.cover<.99){col+=th*H.cover*(lit+f*(H.mir>0.?mix(vec3(.82),H.al,.35):vec3(1.))*around(p,reflect(rd,H.n)));th*=1.-H.cover;if(th.x+th.y+th.z<.02)break;ro+=rd*(H.t+1.5e-3);t0=seen;continue;}
+  col+=th*lit;b++;t0=seen;th*=f;if(H.mir>0.)th*=mix(vec3(.82),H.al,.35);if(max(th.r,max(th.g,th.b))<.003)break;rd=glossy(H,rd);if(dot(rd,H.n)<=0.)break;if(H.tile==4)cl=min(cl,bClamp*mix(.12,1.,H.g*H.g*H.g));ro=p;}
  return col;}
-void main(){s=uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(frame)*26699u+1u;R();R();s^=uint(gl_FragCoord.y)*7919u;R();vec3 c=vec3(0.);float rot=R()*6.2831853;
- for(int i=0;i<spp;i++){vec2 q=(gl_FragCoord.xy+vec2(R(),R())-.5*res-.5)/res.y*2.*tanF;vec3 v=view(camP,normalize(camF+camR*q.x+camU*q.y),i,rot);if(!(dot(v,v)<1e12))v=vec3(0.);c+=min(v,vec3(bClamp));}
- c/=float(spp);if(first==0)c=mix(texelFetch(prev,ivec2(gl_FragCoord.xy),0).rgb,c,wt);o=vec4(c,1.);}
+void main(){s=uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(frame)*26699u+1u;R();R();s^=uint(gl_FragCoord.y)*7919u;R();vec3 c=vec3(0.);float rot=R()*6.2831853,ws=0.;
+ for(int i=0;i<spp;i++){vec2 q=(gl_FragCoord.xy+vec2(R(),R())-.5*res-.5)/res.y*2.*tanF;vec3 v=view(camP,normalize(camF+camR*q.x+camU*q.y),i,rot);if(!(dot(v,v)<1e12))v=vec3(0.);v=min(v,vec3(bClamp));float w=pre<1.?1.:1./(1.+max(v.r,max(v.g,v.b))*12./bClamp);c+=v*w;ws+=w;} // quick pictures hold back very bright points, which would leave jagged edges
+ c/=ws;if(first==0)c=mix(texelFetch(prev,ivec2(gl_FragCoord.xy),0).rgb,c,wt);o=vec4(c,1.);}
 #endif
 </script>
 <script type="x-shader" id="bs">#version 300 es
