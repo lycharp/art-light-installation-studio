@@ -15,7 +15,7 @@ const HELP = (() => {
       'In <b>Light</b>, choose the bulb and its watts.',
       'In <b>Color</b> and <b>Room</b>, set the paint colors and the size of the room.',
       'Click <b>Walk around the art</b> at the top, or walk around yourself.',
-      'Click <b>Keep version</b> to compare ideas, or <b>Save 4K still</b> for a sharp picture to share.'
+      'Click <b>Keep version</b> to compare ideas, <b>Save 4K still</b> or <b>Save video</b> to share a picture or a walk, or <b>Copy link</b> to let someone else walk around it.'
     ])],
     ['Moving around', list([
       ['Look', 'Drag with the left mouse button.'],
@@ -67,6 +67,8 @@ const HELP = (() => {
     ['Saving and versions', list([
       ['Keep version', 'Stores the design with a small picture in the Versions tab. Opening one leaves you standing where you are.'],
       ['Save 4K still', 'Makes a large, clean picture of what you see now. It can take a while on a modest computer. Click the button again to cancel.'],
+      ['Copy link', 'Makes a web address that opens this exact design on the website, seen from where you are standing. Anyone with the link can open it, walk around and change their own copy. It never changes yours. Your own panel drawing is too large for a link, so send a scene file instead.'],
+      ['Save video', 'Films one walk around the art as an MP4 of up to 30 seconds. It can take several minutes, so keep the page in front until it finishes. Then you can watch it and save it. Click the button again to cancel.'],
       ['Save scene file, Open scene', 'A scene file holds the whole setup, including your panel design. Use it as a backup, to move to another computer, or to send to someone.'],
       ['Start over', 'Goes back to the starting scene. The undo arrow at the top brings yours back.']
     ])],
@@ -102,6 +104,7 @@ const HELP = (() => {
       ['Metal and openings are reversed', 'In Panel, tick Swap metal and openings.'],
       ['My design has gaps at its corners', 'The file has no border. Add one with Solid border, or draw it into the file.'],
       ['The shadows are too blurry', 'Make the glowing part smaller, make the piece larger, or use heavier lines.'],
+      ['Save video doesn\'t work', 'Use a current version of Chrome or Edge on a computer. If it is very slow, close other tabs and programs that use video.'],
       ['The picture is too dark or washed out', 'Change Camera exposure in the Light tab.']
     ])]
   ];

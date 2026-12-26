@@ -92,16 +92,16 @@ function uniforms(pr) {
   gl.uniform1i(u('mask'), 0); gl.uniform1i(u('prev'), 1); gl.uniform1i(u('lm'), 2);
 }
 function pass(pr, T, spp, ns, wt, y, h) { // refine rows y..y+h of a target
-  gl.useProgram(pr.p); const u = pr.u; gl.uniform2f(u('res'), T.w, T.h); gl.uniform1i(u('frame'), T.n + (T.seed || 0)); gl.uniform1i(u('first'), T.n ? 0 : 1); gl.uniform1i(u('spp'), spp); gl.uniform1i(u('ns'), ns); gl.uniform1f(u('wt'), wt); gl.uniform1f(u('pre'), pr === bounce ? 0 : T === lo ? 1 : 1 / Math.sqrt(T.n + 1)); // smooth while things change, exact as the still picture builds up
+  gl.useProgram(pr.p); const u = pr.u; gl.uniform2f(u('res'), T.w, T.h); gl.uniform1i(u('frame'), T.n + (T.seed || 0)); gl.uniform1i(u('first'), T.n ? 0 : 1); gl.uniform1i(u('spp'), spp); gl.uniform1i(u('ns'), ns); gl.uniform1f(u('wt'), wt); gl.uniform1f(u('pre'), pr === bounce ? 0 : T === lo || T.film ? 1 : 1 / Math.sqrt(T.n + 1)); // smooth while things change, exact as the still picture builds up
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.a.t); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, pr === bounce ? null : lmS.a.t); gl.bindFramebuffer(gl.FRAMEBUFFER, T.b.f); gl.viewport(0, 0, T.w, T.h);
   gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y, T.w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
   if (y + h >= T.h) { [T.a, T.b] = [T.b, T.a]; T.n++; }
 }
 function present(T, fb, w, h, clean = 0) { gl.useProgram(show.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.a.t); gl.uniform1i(show.u('t'), 0); gl.uniform2f(show.u('res'), w, h); gl.uniform2f(show.u('sz'), T.w, T.h); gl.uniform3fv(show.u('wb'), balance()); gl.uniform1f(show.u('ex'), exposure()); gl.uniform1f(show.u('clean'), clean); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 
-let movedAt = 0, last = 0, exporting = false, keys = new Set(), raf = 0;
+let movedAt = 0, last = 0, exporting = false, filming = false, keys = new Set(), raf = 0;
 const MAX = 500;
-function size() { const r = $('#stage').getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 1.5), w = Math.max(2, Math.round(r.width * k)), h = Math.max(2, Math.round(r.height * k)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; touch(); } }
+function size() { if (filming) return; const r = $('#stage').getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 1.5), w = Math.max(2, Math.round(r.width * k)), h = Math.max(2, Math.round(r.height * k)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; touch(); } }
 function fit(T, k, f) { const w = Math.max(2, Math.round(cv.width * k)), h = Math.max(2, Math.round(cv.height * k)); if (!T || T.W !== cv.width || T.H !== cv.height) { drop(T); T = target(cv.width, cv.height, f); } T.w = w; T.h = h; return T; } // the memory is set aside once per window size, and smaller pictures use part of it
 const scaleFor = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Math.sqrt(n / (cv.width * cv.height)) * 8) / 8)); // in eighths, so targets are rarely remade
 function touch() { dirty = true; movedAt = performance.now(); }
@@ -223,7 +223,7 @@ const TABS = {
    <label class="row"><span>Panel finish</span><select id="finish" data-k="finish">${opt({ 0: 'Matte', 1: 'Gloss lacquer', 2: 'Mirror steel' }, S.finish)}</select></label>
    <label class="row"><span>White balance</span><select id="wb" data-k="wb">${opt({ .6: 'Like your eyes adjusting', 0: 'Warm, no adjusting', 1: 'Fully matched to the bulb' }, S.wb)}</select></label><p>White balance changes the picture, not the light in the room.</p>`,
   Room: () => `${r('w', 'Width', 10, 80, 1)}${r('d', 'Depth', 10, 80, 1)}${r('h', 'Ceiling height', 8, 30, .5)}${r('gloss', 'Floor shine', 0, 100, 5)}<label class="row"><span>Visitors</span><select id="people" data-k="people">${opt({ 0: 'None', 1: 'One', 2: 'Two' }, S.people)}</select></label>${r('fov', 'Lens width', 40, 100, 1)}`,
-  Versions: () => `${versions.length ? `<div id="vers">${versions.map((v, i) => `<div><button class="pick" data-ver="${i}" aria-label="Open version ${i + 1}"><img src="${/^data:image\//.test(v.img) ? esc(v.img) : ''}" alt=""></button><button class="del" data-del="${i}">Remove</button></div>`).join('')}</div>` : '<p>Keep a version to compare ideas. Opening one changes the design but leaves you standing in the same spot.</p>'}
+  Versions: () => `${versions.length ? `<div id="vers">${versions.map((v, i) => `<div><button class="pick" data-ver="${i}" aria-label="Open version ${i + 1}">${/^data:image\//.test(v.img) ? `<img src="${esc(v.img)}" alt="">` : '<span>Your design before you opened a link</span>'}</button><button class="del" data-del="${i}">Remove</button></div>`).join('')}</div>` : '<p>Keep a version to compare ideas. Opening one changes the design but leaves you standing in the same spot.</p>'}
    <div class="two"><button id="save">Save scene file</button><label class="file">Open scene<input type="file" id="open" accept=".json" style="position:absolute;width:1px;height:1px;opacity:0"></label></div><p>Versions are kept in this browser only. Save a scene file to move one to another computer or send it to someone.</p><button id="reset">Start over</button>`,
   Help: () => `<div id="help">${HELP.map(([t, h], i) => `<details data-h="${i}"${opened.has(i) ? ' open' : ''}><summary>${t}</summary>${h}</details>`).join('')}</div>`
 };
@@ -254,11 +254,11 @@ async function design() { const key = S.design === 'file' ? S.upload.length + S.
   if (S.design === 'file') { const c = await Design.fromURL(S.upload); if (j !== job) return; m = Design.toMask(c, S.mode, S.rect).mask; if (S.swap) { const [a, b, x, y] = S.rect || [0, 0, N, N]; for (let i = 0; i < m.length; i++) { const p = i % N, q = i / N | 0; if (p > a && q > b && p < x - 1 && q < y - 1) m[i] = 255 - m[i]; } } } else m = Design.toMask(Design.patternCanvas(S.design), 'dark').mask;
   maskKey = key; sendMask(m); touch(); read(); }
 function apply(commit = true) { touch(); clampCam(); read(); if (commit) { const j = JSON.stringify(S); if (j !== hist[hi]) { hist = hist.slice(0, hi + 1).slice(-60); hist.push(j); hi = hist.length - 1; } store.set('studio', S); } $('#undo').disabled = !hi; $('#redo').disabled = hi >= hist.length - 1; return design().catch(() => toast('The panel design could not be read.')); }
-function step(d) { if (!hist[hi + d]) return; hi += d; S = JSON.parse(hist[hi]); store.set('studio', S); apply(false); drawBody(true); }
+function step(d) { if (filming || !hist[hi + d]) return; hi += d; S = JSON.parse(hist[hi]); store.set('studio', S); apply(false); drawBody(true); }
 $('#undo').onclick = () => step(-1); $('#redo').onclick = () => step(1);
 function explain(open) { $('#info').hidden = !open; $('#ask')?.setAttribute('aria-expanded', open); (open ? $('#shut') : $('#ask'))?.focus({ preventScroll: true }); }
 $('#read').onclick = e => { if (e.target.closest('#ask')) explain($('#info').hidden); }; $('#shut').onclick = () => explain(false); $('#info').onkeydown = e => { if (e.key === 'Escape') explain(false); };
-addEventListener('keydown', e => { if (e.key === 'Escape') endTour(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') { endTour(); if (filming) stopStill = true; } });
 addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && e.target.type !== 'number') { e.preventDefault(); step(e.shiftKey ? 1 : -1); } });
 const NUM = new Set(['people', 'finish', 'wb']);
 function change(e, commit) { const el = e.target, k = el.dataset.k; if (!k) return; let v = el.type === 'checkbox' ? el.checked : el.type === 'range' || NUM.has(k) ? +el.value : el.value;
@@ -268,10 +268,12 @@ function change(e, commit) { const el = e.target, k = el.dataset.k; if (!k) retu
   const o = document.getElementById('o-' + k); if (o) o.textContent = F[k](v); apply(commit); }
 $('#body').addEventListener('input', e => { if (e.target.type !== 'file' && e.target.tagName !== 'SELECT') change(e, false); });
 $('#body').addEventListener('change', async e => { const f = e.target.files?.[0]; if (e.target.type !== 'file') return change(e, true); e.target.value = ''; if (!f) return;
-  if (e.target.id === 'open') { try { const j = JSON.parse(await f.text()); if (!FORMS[j.form]) throw 0; S = clean(j); await apply(); drawBody(); toast('Scene opened.'); } catch { toast('That is not a scene file from this studio.'); } return; }
+  if (e.target.id === 'open') { try { const j = JSON.parse(await f.text()); if (!has(FORMS, j.form)) throw 0; S = clean(j); await apply(); drawBody(); toast('Scene opened.'); } catch { toast('That is not a scene file from this studio.'); } return; }
   try { if (f.size > 30e6) throw Error('That file is over 30 MB. Export a simpler version.'); const d = await Design.read(f); skipped = d.skipped; Object.assign(S, { design: 'file', upload: d.canvas.toDataURL('image/png'), rect: d.canvas.rect, upName: f.name.slice(0, 40), mode: d.mode, swap: false, frame: 0 }); await apply(); drawBody(true); toast('Design loaded on every face, edge to edge. Add a solid border if yours has none.'); } catch (x) { toast(x.message || 'That file could not be read.'); } });
+// Lowest and highest value of each number, so a scene file or link made elsewhere can't ask for something the studio can't draw.
+const LIMITS = { size: [12, 120], hang: [0, 120], turn: [0, 90], tilt: [0, 90], stand: [2, 60], rep: [1, 4], frame: [0, 6], wb: [0, 1], watts: [1, 2000], lumens: [10, 200000], src: [2, 200], kelvin: [1800, 6500], dim: [1, 100], lift: [-100, 100], lamps: [1, 4], spread: [0, 96], ldist: [24, 180], ev: [-4, 6], w: [10, 80], d: [10, 80], h: [8, 30], gloss: [0, 100], finish: [0, 2], people: [0, 2], fov: [40, 100] }, has = Object.hasOwn;
 function clean(j) { const s = { ...DEF }; for (const k in DEF) { const v = j[k]; if (k === 'rect') { if (Array.isArray(v) && v.length === 4 && v.every(Number.isFinite)) s.rect = v; } else if (typeof v === typeof DEF[k] && (typeof v !== 'number' || Number.isFinite(v))) s[k] = v; }
-  for (const k of PK) if (!/^#[0-9a-f]{6}$/i.test(s[k])) s[k] = DEF[k]; if (!BULBS[s.bulb]) s.bulb = 'halogen'; if (!/^data:image\/png;base64,/.test(s.upload)) s.upload = ''; if (s.design === 'file' ? !s.upload : !Design.names[s.design]) s.design = 'star'; if (!Design.fits(s.design, s.form)) s.design = 'c1'; s.people = Math.max(0, Math.min(2, s.people | 0)); s.wb = Math.max(0, Math.min(1, s.wb)); s.lamps = Math.max(1, Math.min(4, s.lamps | 0)); return s; }
+  for (const k of PK) if (!/^#[0-9a-f]{6}$/i.test(s[k])) s[k] = DEF[k]; for (const k in LIMITS) s[k] = Math.max(LIMITS[k][0], Math.min(LIMITS[k][1], s[k])); for (const k of ['rep', 'lamps', 'finish', 'people']) s[k] |= 0; if (!has(FORMS, s.form)) s.form = 'cube'; if (!has(BULBS, s.bulb)) s.bulb = 'halogen'; if (!['auto', 'dark', 'light', 'lines'].includes(s.mode)) s.mode = 'auto'; if (!/^data:image\/png;base64,/.test(s.upload)) s.upload = ''; if (s.design === 'file' ? !s.upload : !has(Design.names, s.design)) s.design = 'star'; if (!Design.fits(s.design, s.form)) s.design = 'c1'; return s; }
 $('#body').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.sample) return sampleFile(d.sample);
   if (d.copy) { copied = d.copy; drawBody(true); $('#copydone').focus({ preventScroll: true }); return; }
@@ -281,7 +283,8 @@ $('#body').onclick = e => { const b = e.target.closest('button'); if (!b) return
   if (d.form) { const f = FORMS[d.form], was = S.form === 'flat'; S.form = d.form; if (!Design.fits(S.design, S.form)) S.design = 'c1'; S.size = f[1]; S.hang = f[2]; if (d.form === 'flat') { S.watts = 20; S.lumens = 20 * BULBS[S.bulb][1]; S.ev = -2; } else if (was) { S.watts = 300; S.lumens = 300 * BULBS[S.bulb][1]; S.ev = 0; } apply(); drawBody(true); if (was !== (d.form === 'flat')) setView('Entrance'); }
   else if (d.pat) { if (d.pat !== 'file' && S.design === 'file') S.frame = 2; if (d.pat === 'file' && S.design !== 'file') S.frame = 0; S.design = d.pat; apply(); drawBody(true); } else if (d.pal) { PK.forEach((k, i) => S[k] = PALS[d.pal][i + 1]); apply(); drawBody(true); }
   else if (d.ver) { S = clean(versions[d.ver].s); apply(); toast(`Version ${+d.ver + 1}`); } else if (d.del) { versions.splice(d.del, 1); store.set('studio-versions', versions); drawBody(true); }
-  else if (b.id === 'save') offer(`installation-${S.form}.json`, new Blob([JSON.stringify(S)], { type: 'application/json' })); else if (b.id === 'reset') { S = { ...DEF }; apply(); setView('Entrance'); drawBody(); toast('Back to the starting scene. Undo brings yours back.'); } };
+  else if (b.id === 'save') saveScene(); else if (b.id === 'reset') { S = { ...DEF }; apply(); setView('Entrance'); drawBody(); toast('Back to the starting scene. Undo brings yours back.'); } };
+const saveScene = () => offer(`installation-${S.form}.json`, new Blob([JSON.stringify(S)], { type: 'application/json' }));
 $('#keep').onclick = () => { const c = document.createElement('canvas'); c.width = 320; c.height = 200; const k = Math.max(320 / cv.width, 200 / cv.height); c.getContext('2d').drawImage(cv, (320 - cv.width * k) / 2, (200 - cv.height * k) / 2, cv.width * k, cv.height * k); versions.push({ s: { ...S }, img: c.toDataURL('image/jpeg', .8) }); const saved = store.set('studio-versions', versions); tab = 'Versions'; drawTabs(); drawBody(); toast(saved ? `Version ${versions.length} kept.` : 'Kept until you close this page. Browser storage is full, so save a scene file.'); };
 let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, 4500); }
 
@@ -289,7 +292,8 @@ let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidd
 let downloads = null; try { window.claude?.use?.('downloads').then(d => downloads = d, () => { }); } catch { }
 const canSave = () => downloads || !window.claude; // on an ordinary website the browser saves files itself
 function browserSave(filename, data) { const a = document.createElement('a'), u = URL.createObjectURL(data); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); toast(`Saved ${filename} to your downloads.`); }
-async function offer(filename, data) { if (!canSave()) return toast('Saving files is not available in this view. Open the page on claude.ai and try again.'); if (!downloads) return browserSave(filename, data); try { await downloads.save({ filename, data }); toast(`Saved ${filename}.`); } catch { toast('Nothing was saved.'); } }
+const NOSAVE = 'Saving files is not available in this view. Open the page on claude.ai and try again.';
+async function offer(filename, data) { if (!canSave()) return toast(NOSAVE); if (!downloads) return browserSave(filename, data); try { await downloads.save({ filename, data }); toast(`Saved ${filename}.`); } catch { toast('Nothing was saved.'); } }
 let stopStill = false;
 async function still(w = 3840, h = 2160, n = 160) {
   const max = gl.getParameter(gl.MAX_TEXTURE_SIZE); if (max < w) { h = Math.round(h * max / w); w = max; } exporting = true; stopStill = false; const btn = $('#still'), T = target(w, h);
@@ -300,7 +304,78 @@ async function still(w = 3840, h = 2160, n = 160) {
     return await new Promise(r => c.toBlob(r, 'image/png'));
   } finally { drop(T); exporting = false; btn.textContent = 'Save 4K still'; touch(); }
 }
-$('#still').onclick = async () => { if (exporting) { stopStill = true; return; } if (!ok || !compiled) return; if (!canSave()) return toast('Saving files is not available in this view. Open the page on claude.ai and try again.'); try { const b = await still(); if (b) await offer('installation-still.png', b); else toast('Still canceled.'); } catch { toast('The still could not be rendered on this device.'); } };
+$('#still').onclick = async () => { if (exporting) { stopStill = true; return; } if (!ok || !compiled) return; if (!canSave()) return toast(NOSAVE); $('#film').disabled = true; try { const b = await still(); if (b) await offer('installation-still.png', b); else toast('Still canceled.'); } catch { toast('The still could not be rendered on this device.'); } finally { $('#film').disabled = false; } };
+
+// ---------- Share link ----------
+// The whole scene and where you stand, packed into the part of the address after #. That part is never sent to the web server.
+// Links always open the public website, because a copy on claude.ai or on your own computer may not open for anyone else.
+const SITE = 'https://lycharp.github.io/art-light-installation-studio/', TAG = '#scene=';
+const squeeze = async (data, how) => new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(how)).arrayBuffer());
+async function makeLink() {
+  const { upload, rect, upName, ...s } = S, c = JSON.parse(JSON.stringify(cam, (k, v) => typeof v === 'number' ? +v.toFixed(3) : v));
+  const z = await squeeze(JSON.stringify({ s, c }), new CompressionStream('deflate-raw')); return SITE + TAG + btoa(String.fromCharCode(...z)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function cleanCam(c) { const v = has(VIEWS, c?.view) ? c.view : '', n = x => Number.isFinite(x); if (!c || !Array.isArray(c.p) || c.p.length !== 3 || ![...c.p, c.yaw, c.pitch].every(n) || c.out && !n(c.dist)) return { ...VIEWS.Entrance(), view: 'Entrance' }; return { p: [...c.p], yaw: c.yaw, pitch: c.pitch, view: v, ...(c.out ? { out: true, dist: c.dist } : {}) }; }
+async function openLink() {
+  if (!location.hash.startsWith(TAG) || filming) return; const code = location.hash.slice(TAG.length); history.replaceState(null, '', location.pathname + location.search); // so reloading keeps later changes
+  try {
+    if (code.length > 8000) throw 0; const j = JSON.parse(new TextDecoder().decode(await squeeze(Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0)), new DecompressionStream('deflate-raw'))));
+    if (!has(FORMS, j.s.form)) throw 0; const next = clean({ ...j.s, upload: '', rect: null, upName: '' }), own = JSON.stringify(S), known = [next, DEF, ...versions.map(v => v.s)].some(v => JSON.stringify(clean(v)) === own);
+    if (!known) { versions.push({ s: { ...S }, img: '' }); store.set('studio-versions', versions); } // the visitor's own work is kept
+    tour = null; S = next; cam = cleanCam(j.c); await apply(); saveCam(); drawViews(); drawBody(); toast(known ? 'This design came from a link.' : 'This design came from a link. Yours is in the Versions tab.');
+  } catch { toast('That link is damaged or incomplete, so your own design is showing.'); }
+}
+addEventListener('hashchange', openLink);
+// One small window for the link and the finished video
+let boxURL = ''; function box(html) { if (boxURL) URL.revokeObjectURL(boxURL); boxURL = ''; $('#box').innerHTML = html ? `${html}<button id="boxshut">Close</button>` : ''; $('#box').hidden = !html; if (html) { $('#boxshut').onclick = () => box(''); $('#box').querySelector('input,button').focus({ preventScroll: true }); } }
+$('#box').onkeydown = e => { if (e.key === 'Escape') box(''); };
+$('#link').onclick = async () => {
+  if (S.design === 'file') { box('<p>Your own panel drawing is too large to fit in a link. Send a scene file instead. The other person opens it from the Versions tab.</p><button class="main" id="boxsave">Save scene file</button>'); $('#boxsave').onclick = saveScene; return; }
+  let link; try { link = await makeLink(); } catch { return toast('This browser can\'t make a link. Save a scene file in the Versions tab instead.'); }
+  let copied = false; try { await navigator.clipboard.writeText(link); copied = true; } catch { }
+  box(`<p>${copied ? 'Link copied. Paste it into an email or message.' : 'Press Ctrl+C, or Command+C on a Mac, to copy this link.'} It opens this design on the website, seen from where you are standing now.</p><input readonly aria-label="Link to this design" value="${esc(link)}">`); $('#box input').select();
+};
+
+// ---------- Video of the walk ----------
+// One full loop around the art, or one sweep there and back for a flat panel. The path is worked out first, so the video ends where it began.
+function walkPath(n, longest) {
+  const was = cam, step = 1 / 60, path = [], flat = S.form === 'flat'; if (cam.out) cam = { ...VIEWS.Entrance(), view: '' }; else cam = { ...cam, p: [...cam.p], view: '' };
+  const c = artCenter(); tour = { a: Math.atan2(cam.p[2] - c[2], cam.p[0] - c[0]), dir: 1, r: Math.hypot(cam.p[0] - c[0], cam.p[2] - c[2]), v: 0 };
+  const lap = keep => { let from = tour.a, turns = 0, dir = tour.dir; for (let i = 0; i < 60 * 400; i++) { stroll(step); if (keep) path.push({ p: [...cam.p], yaw: cam.yaw, pitch: cam.pitch }); if (flat ? tour.dir !== dir && (dir = tour.dir, ++turns === 2) : Math.abs(tour.a - from) >= 2 * Math.PI) return; } };
+  lap(false); if (flat) lap(false); lap(true); tour = null; cam = was; saveCam(); drawViews();
+  const seconds = Math.min(longest, path.length * step), frames = n || Math.round(seconds * FPS), at = i => { const x = i / frames * path.length, a = path[Math.floor(x)], b = path[Math.min(path.length - 1, Math.floor(x) + 1)], f = x % 1, mix = (p, q) => p + (q - p) * f, d = b.yaw - a.yaw; return { p: a.p.map((v, j) => mix(v, b.p[j])), yaw: a.yaw + Math.atan2(Math.sin(d), Math.cos(d)) * f, pitch: mix(a.pitch, b.pitch), view: '' }; };
+  return Array.from({ length: frames }, (_, i) => at(i));
+}
+const FPS = 30, CODECS = [['avc1.640028', 'avc'], ['avc1.4d0028', 'avc'], ['avc1.42e028', 'avc'], ['vp09.00.40.08', 'vp9']];
+async function film({ w = 1920, h = 1080, spp = 8, frames = 0, longest = 30 } = {}) {
+  let codec, conf; for (const c of CODECS) { conf = { codec: c[0], width: w, height: h, bitrate: 12e6, framerate: FPS, ...(c[1] === 'avc' ? { avc: { format: 'avc' } } : {}) }; try { if ((await VideoEncoder.isConfigSupported(conf)).supported) { codec = c[1]; break; } } catch { } }
+  if (!codec) throw Error('codec');
+  const btn = $('#film'), rest = ['#pane header', '#tabs', '#body', '#keep', '#link', '#still', '#views', '#pad', '#view', '#read'].map(q => $(q)), own = cam; let T, enc, bad = null, t0 = 0;
+  exporting = filming = true; stopStill = false; endTour(); explain(false); rest.forEach(e => e.inert = true); btn.textContent = 'Cancel, getting ready';
+  const tick = () => new Promise(r => setTimeout(r, 2)), wait = async () => { while (!idle()) { await tick(); if (!ok) throw Error('stopped'); } if (bad) throw bad; };
+  try {
+    await wait(); cv.width = w; cv.height = h; prepare(); const path = walkPath(frames, longest); T = target(w, h, [gl.RGBA16F, gl.HALF_FLOAT]); T.film = true;
+    const mux = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec, width: w, height: h, frameRate: FPS }, fastStart: 'in-memory' });
+    enc = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: e => bad = e }); enc.configure(conf);
+    while (lmAge < 200 && !stopStill) { await wait(); mark(bounceStep(px)); }
+    $('#wait').hidden = true; t0 = performance.now();
+    for (let i = 0; i < path.length; i++) {
+      await wait(); cam = path[i]; uniforms(trace); T.n = 0; T.row = 0; T.seed = i * 7 % 9973;
+      for (let d = 0; d <= 0;) { if (stopStill) return null; d = band(trace, T, px, spp, 4); mark(Math.abs(d)); await wait(); }
+      present(T, null, w, h, 1); const f = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(f, { keyFrame: i % (FPS * 2) === 0 }); f.close();
+      while (enc.encodeQueueSize > 3 && !bad) await tick();
+      const left = (performance.now() - t0) / (i + 1) * (path.length - i - 1) / 60000; btn.textContent = `Cancel, ${Math.floor((i + 1) / path.length * 100)}%` + (i < 5 ? '' : left < 1 ? ', under a minute' : `, ${Math.ceil(left)} min left`);
+    }
+    await enc.flush(); if (bad) throw bad; mux.finalize(); return new Blob([mux.target.buffer], { type: 'video/mp4' });
+  } finally { if (enc && enc.state !== 'closed') enc.close(); drop(T); if (lo) lo.row = lo.n = 0; cam = own; exporting = filming = false; rest.forEach(e => e.inert = false); btn.textContent = 'Save video'; saveCam(); size(); touch(); }
+}
+$('#film').onclick = async () => {
+  if (exporting) { stopStill = true; return; } if (!ok || !compiled) return; if (!canSave()) return toast(NOSAVE); if (!window.VideoEncoder) return toast('This browser can\'t make videos. Try a current version of Chrome or Edge.');
+  box(''); toast('Filming one walk around the art. Keep this page in front until it is done.');
+  try { const b = await film(); if (!b) return toast('Video canceled.');
+    box(`<p>Your video is ready (${Math.max(1, Math.round(b.size / 1e6))} MB).</p><video controls loop muted playsinline></video><button class="main" id="boxsave">Save video file</button>`); const v = $('#box video'); v.onerror = () => v.remove(); v.src = boxURL = URL.createObjectURL(b); $('#boxsave').onclick = () => offer('installation-walk.mp4', b);
+  } catch (e) { console.error(e); toast(e.message === 'codec' ? 'This browser can\'t make videos. Try a current version of Chrome or Edge.' : 'The video could not be made on this device.'); }
+};
 
 // ---------- Start ----------
 S = clean(S);
@@ -308,7 +383,7 @@ if (!cam || !Array.isArray(cam.p)) cam = { ...VIEWS.Entrance(), view: 'Entrance'
 hist = [JSON.stringify(S)]; G = build();
 try { if (!gl) throw Error('no webgl2'); setup(); } catch (e) { console.error(e); $('#wait').hidden = true; $('#nogl').hidden = false; }
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost(); }); cv.addEventListener('webglcontextrestored', () => { try { setup(); maskKey = ''; design(); } catch (e) { console.error(e); } });
-clampCam(); drawViews(); drawTabs(); drawBody(); apply(false);
+clampCam(); drawViews(); drawTabs(); drawBody(); apply(false); openLink();
 if (ok) { const ro = new ResizeObserver(size); ro.observe($('#stage')); size(); raf = requestAnimationFrame(frame); }
-window.studio = { still, ready: () => compiled, perf: () => ({ lmAge, px, pxCap, lo: lo && [lo.w, lo.h, lo.n], hi: hiT && [hiT.w, hiT.h, hiT.n] }), scene: () => ({ faces: G.faces, L: G.L, I: G.I, lc: kelvin(G.K), W: G.W, D: G.D, H: G.H, cam: camera(), fov: S.fov, ex: exposure(), r: S.src / 2000, col: Object.fromEntries(PK.map(k => [k, lin(S[k])])), frame: S.frame * IN }), get state() { return S; }, get cam() { return cam; }, set cam(c) { cam = c; touch(); }, set(o) { Object.assign(S, o); return apply(); }, setView, startTour, stroll, artCenter, stop() { cancelAnimationFrame(raf); }, Design };
+window.studio = { still, film, makeLink, walkPath, ready: () => compiled, perf: () => ({ lmAge, px, pxCap, lo: lo && [lo.w, lo.h, lo.n], hi: hiT && [hiT.w, hiT.h, hiT.n] }), scene: () => ({ faces: G.faces, L: G.L, I: G.I, lc: kelvin(G.K), W: G.W, D: G.D, H: G.H, cam: camera(), fov: S.fov, ex: exposure(), r: S.src / 2000, col: Object.fromEntries(PK.map(k => [k, lin(S[k])])), frame: S.frame * IN }), get state() { return S; }, get cam() { return cam; }, set cam(c) { cam = c; touch(); }, set(o) { Object.assign(S, o); return apply(); }, setView, startTour, stroll, artCenter, stop() { cancelAnimationFrame(raf); }, Design };
 }

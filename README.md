@@ -17,7 +17,7 @@ Open `index.html` through a web server, or use the GitHub Pages site for this re
 - **Walk around the art:** the button at the top circles the piece for you.
 - **Panel designs:** one face of the piece, drawn flat. Black is metal, white is cut away. SVG, DXF, PNG and JPG files work.
 
-Designs you load and versions you keep stay in your browser. Nothing is uploaded.
+Designs you load and versions you keep stay in your browser. Nothing is uploaded. A copied link holds the design itself, in the part of the address that browsers don't send to the web server.
 
 ## Run it on your computer
 
@@ -31,6 +31,7 @@ Then open http://localhost:8000. There is nothing to install or build.
 
 The number in the bottom right corner of the page (`#ver` in `index.html`) goes up with each release, so you can tell which one you are looking at.
 
+- **Version 7:** Copy a link that opens your exact design, and save the walk around the art as a video.
 - **Version 6:** White balance. Colors now adjust to the bulb about the way eyes do, and you can change it.
 - **Version 5:** Copy a color from any surface to any other.
 - **Version 4:** Dark and shaded colors are truer. They used to come out too dark and too brown.
@@ -43,9 +44,10 @@ The number in the bottom right corner of the page (`#ver` in `index.html`) goes 
 | File | What it holds |
 | --- | --- |
 | `index.html` | The page, its styles, and the WebGL2 shaders that trace the light |
-| `studio.js` | Scene geometry, drawing, walking, controls, and 4K stills |
+| `studio.js` | Scene geometry, drawing, walking, controls, links, videos, and 4K stills |
 | `design.js` | Built-in patterns, file loading, and checks for loose pieces and thin lines |
 | `help.js` | The words in the Help tab |
+| `mp4-muxer.js` | [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2, MIT license, unchanged. It packs the video file |
 | `panels.js` | The sample panels as data, written by `panels/make_panels.py` |
 | `panels/` | The sample panels as SVG files, and the script that draws them |
 
