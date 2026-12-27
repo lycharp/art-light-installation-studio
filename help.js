@@ -27,6 +27,16 @@ const HELP = (() => {
       ['Cutaway', 'Shows the room from outside. Drag to turn it, and use the wheel to move closer.'],
       ['Touch screen', 'Drag to look, and pinch to move forward and back.']
     ])],
+    ['On a phone', list([
+      ['Controls', 'Tap Panel, Light, Color or Room to slide its controls up. Drag the grey bar down to put them away, or up for more room.'],
+      ['Hide the buttons', 'Tap the art once. Tap again to bring them back.'],
+      ['Walk', 'Push the round button the way you want to go, or tap the room twice to step forward.'],
+      ['Places', 'The menu at the top left holds Entrance, Corner, Close, Beneath, Cutaway and Walk around the art.'],
+      ['The three dots', 'Keep a version, copy a link, save a picture, redo, and this help.'],
+      ['Save picture', 'Saves what you see, in the shape of your screen. Hold the phone sideways for a wide picture.'],
+      ['Use the whole screen', 'On an iPhone, open the studio in Safari, tap Share, then Add to Home Screen. Versions you kept in Safari stay in Safari, so use Copy link to bring a design over.'],
+      ['Movies', 'Saving a video works on a computer only. Copy the link and open it there.']
+    ])],
     ['Panel options', list([
       ['Shape', 'Cube, pyramid, diamond, house or flat panel. Picking one also sets a typical size and height. The diamond has eight triangular faces.'],
       ['Pattern', 'The built-in designs. The same design goes on every face.'],

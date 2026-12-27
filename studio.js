@@ -58,6 +58,14 @@ function balance() { const L = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2], 
 function kelvin(K) { const f = K => { const t = K / 100, c = v => Math.max(0, Math.min(255, v)); return [t <= 66 ? 255 : c(329.7 * Math.pow(t - 60, -.1332)), t <= 66 ? c(99.47 * Math.log(t) - 161.12) : c(288.1 * Math.pow(t - 60, -.0755)), t >= 66 ? 255 : t <= 19 ? 0 : c(138.52 * Math.log(t - 10) - 305.04)].map(v => (v / 255) ** 2.2); };
   const a = f(K), w = f(3700), r = a.map((x, i) => x / w[i]), l = .2126 * r[0] + .7152 * r[1] + .0722 * r[2]; return r.map(x => x / l); } // camera balanced to 3700 K, equal brightness
 
+// ---------- Phones ----------
+// Small touch screens get their own layout: the art fills the screen and the controls slide over it. Computers and tablets never match.
+const small = matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px)');
+let phone = small.matches;
+// An upright phone is much taller than it is wide, so the lens takes in more, or the walls would be cut off.
+const widen = () => phone && cv.height > cv.width ? Math.pow(cv.height / cv.width, cam.out ? 1 : .46) : 1;
+const lens = () => Math.tan((cam.out ? 40 : S.fov) * Math.PI / 360) * widen();
+
 // ---------- Renderer: a small progressive path tracer ----------
 const cv = $('#view'), gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
 let G = null, ok = false, dirty = true;
@@ -85,7 +93,7 @@ function camera() { const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = M
   if (cam.out) p = V.a([0, G.H * .45, 0], V.m(f, -cam.dist)); return { p, f, r, u: V.x(r, f) }; }
 function uniforms(pr) {
   const u = pr.u, c = camera(), flat = (k, w) => { const a = new Float32Array(8 * w); G.faces.forEach((f, i) => a.set(f[k], i * w)); return a; }, e = new Float32Array(120); G.faces.forEach((f, i) => f.E.forEach((x, j) => e.set(x, (i * 5 + j) * 3)));
-  gl.useProgram(pr.p); gl.uniform3f(u('room'), G.W, G.H, G.D); gl.uniform3fv(u('camP'), c.p); gl.uniform3fv(u('camR'), c.r); gl.uniform3fv(u('camU'), c.u); gl.uniform3fv(u('camF'), c.f); gl.uniform1f(u('tanF'), Math.tan((cam.out ? 40 : S.fov) * Math.PI / 360)); for (const k of ['dP', 'dR', 'dU', 'dF']) gl.uniform3f(u(k), 0, 0, 0);
+  gl.useProgram(pr.p); gl.uniform3f(u('room'), G.W, G.H, G.D); gl.uniform3fv(u('camP'), c.p); gl.uniform3fv(u('camR'), c.r); gl.uniform3fv(u('camU'), c.u); gl.uniform3fv(u('camF'), c.f); gl.uniform1f(u('tanF'), lens()); for (const k of ['dP', 'dR', 'dU', 'dF']) gl.uniform3f(u(k), 0, 0, 0);
   gl.uniform1i(u('nf'), G.faces.length); gl.uniform3fv(u('fo'), flat('o', 3)); gl.uniform3fv(u('fu'), flat('u', 3)); gl.uniform3fv(u('fv'), flat('v', 3)); gl.uniform3fv(u('fn'), flat('n', 3)); gl.uniform4fv(u('fm'), flat('m', 4)); gl.uniform3fv(u('fe'), e); gl.uniform1f(u('frameW'), S.frame * IN); gl.uniform1f(u('rep'), S.rep);
   const l3 = a => { const f = new Float32Array(12); a.forEach((x, i) => f.set(x, i * 3)); return f; };
   gl.uniform1i(u('nl'), G.L.length); gl.uniform3fv(u('lp'), l3(G.L)); gl.uniform3fv(u('ld'), l3(G.dir)); gl.uniform1f(u('lr'), S.src / 2000); gl.uniform1f(u('li'), G.I); gl.uniform1f(u('cosO'), G.cosO); gl.uniform3fv(u('lc'), kelvin(G.K)); gl.uniform1f(u('showB'), S.form === 'flat' ? 0 : 1); gl.uniform1f(u('bClamp'), 12 / exposure());
@@ -99,11 +107,13 @@ function pass(pr, T, spp, ns, wt, y, h) { // refine rows y..y+h of a target
   gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y, T.w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
   if (y + h >= T.h) { [T.a, T.b] = [T.b, T.a]; T.n++; }
 }
-function present(T, fb, w, h) { gl.useProgram(show.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.a.t); gl.uniform1i(show.u('t'), 0); gl.uniform2f(show.u('res'), w, h); gl.uniform2f(show.u('sz'), T.w, T.h); gl.uniform3fv(show.u('wb'), balance()); gl.uniform1f(show.u('ex'), exposure()); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+function present(T, fb, w, h) { gl.useProgram(show.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.a.t); gl.uniform1i(show.u('t'), 0); gl.uniform2f(show.u('res'), w, h); gl.uniform2f(show.u('sz'), T.w, T.h); gl.uniform3fv(show.u('wb'), balance()); gl.uniform1f(show.u('ex'), exposure()); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); if (!fb && !$('#hold').hidden) $('#hold').hidden = true; }
 
 let movedAt = 0, last = 0, exporting = false, filming = false, keys = new Set(), raf = 0;
 const MAX = 500;
-function size() { if (filming) return; const r = $('#stage').getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 1.5), w = Math.max(2, Math.round(r.width * k)), h = Math.max(2, Math.round(r.height * k)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; touch(); } }
+function size() { if (filming || exporting && phone) return; const r = $('#stage').getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 1.5), w = Math.max(2, Math.round(r.width * k)), h = Math.max(2, Math.round(r.height * k)); if (cv.width !== w || cv.height !== h) { freeze(); cv.width = w; cv.height = h; touch(); } }
+// Changing the size of the view empties it. On a phone that happens every time the controls open, so the last picture stays on top until a new one is drawn.
+function freeze() { const c = $('#hold'); if (!phone || !compiled || !c.hidden) return; c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); c.hidden = false; }
 function fit(T, k, f) { const w = Math.max(2, Math.round(cv.width * k)), h = Math.max(2, Math.round(cv.height * k)); if (!T || T.W !== cv.width || T.H !== cv.height) { drop(T); T = target(cv.width, cv.height, f); } T.w = w; T.h = h; return T; } // the memory is set aside once per window size, and smaller pictures use part of it
 const scaleFor = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Math.sqrt(n / (cv.width * cv.height)) * 8) / 8)); // in eighths, so targets are rarely remade
 // Sharpness changes only when it has to for a while, because going back and forth between two sizes looks like flicker.
@@ -148,10 +158,11 @@ function clampCam() { if (cam.out) { cam.dist = Math.max(4, Math.min(60, cam.dis
 function go(dx, dz) { endTour(); if (cam.out) { cam.dist -= dz * 2; cam.yaw -= dx * .3; } else { const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); cam.p[0] += dx * c + dz * s; cam.p[2] += dx * s - dz * c; } cam.view = ''; clampCam(); touch(); saveCam(); }
 const KEY = { ArrowUp: 'f', w: 'f', ArrowDown: 'b', s: 'b', ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r' };
 // Right mouse button: hold to walk forward, push the mouse up, down, left or right to go that way, tap for one step.
-let stick = null, glide = 0;
+let stick = null, thumb = null, glide = 0;
 function walk(t) {
   let x = keys.has('r') - keys.has('l'), z = keys.has('f') - keys.has('b');
   if (stick && (stick.moved || performance.now() - stick.t > 120)) { x += stick.x; z += stick.z; }
+  if (thumb) { x += thumb.x; z += thumb.z; }
   if (glide > 0) { z += Math.min(1, glide / .12); glide -= t; }
   if (!x && !z) return tour && stroll(t); const v = 2.2 * t, had = cam.view; go(x * v, z * v); if (had) drawViews();
 }
@@ -167,7 +178,7 @@ function stroll(t) {
   const c = artCenter(), flat = S.form === 'flat', half = S.size * IN / 2, near = (flat ? .6 : half * 1.42) + .5, hx = G.W / 2 - .45, hz = G.D / 2 - .45;
   if (flat) { const off = Math.atan2(Math.sin(tour.a - Math.PI / 2), Math.cos(tour.a - Math.PI / 2)); if (Math.abs(off) > .95) tour.dir = -Math.sign(off); }
   // far enough back that the piece takes up about a quarter of the picture's height, inside the walls, and well behind anyone standing (strolling visitors step aside instead)
-  let r = Math.max(half * 2.5, half / (.26 * Math.tan(S.fov * Math.PI / 360) * Math.min(1, cv.width / cv.height))) * S.away / 100; const ca = Math.cos(tour.a), sa = Math.sin(tour.a);
+  let r = Math.max(half * 2.5, half / (.26 * lens() * Math.min(1, cv.width / cv.height))) * S.away / 100; const ca = Math.cos(tour.a), sa = Math.sin(tour.a);
   let wall = 99; for (const [w, k] of [[(ca > 0 ? hx - c[0] : hx + c[0]), Math.abs(ca)], [(sa > 0 ? hz - c[2] : hz + c[2]), Math.abs(sa)]]) if (k > .01) wall = Math.min(wall, w / k); r = Math.min(r, wall);
   if (S.crowd !== 'walk') for (const p of Visitors.walkers.slice(0, S.people)) { const x = p.x - c[0], z = p.z - c[2], R = Math.hypot(x, z), d = Math.abs(Math.atan2(Math.sin(Math.atan2(z, x) - tour.a), Math.cos(Math.atan2(z, x) - tour.a))); if (d * R < 1.8) r = Math.min(wall, Math.max(r, R + 1.6)); }
   r = Math.max(near, r); const ease = k => 1 - Math.exp(-t * k);
@@ -179,13 +190,13 @@ function stroll(t) {
 const VIEWS = { Entrance: () => ({ p: [S.w * FT * .1, 1.65, S.d * FT * .44], yaw: -.16, pitch: .06 }), Corner: () => ({ p: [S.w * FT * .44, 1.65, S.d * FT * .44], yaw: -.8, pitch: .05 }), Close: () => ({ p: [.35, 1.65, S.form === 'flat' ? -S.d * FT / 2 + 2.6 : S.size * IN / 2 + 1.5], yaw: -.13, pitch: .12 }), Beneath: () => ({ p: [1.7, 1.65, 1.6], yaw: -.82, pitch: .75 }), Cutaway: () => ({ out: true, p: [0, 1.65, 0], dist: Math.max(S.w, S.d) * FT * 1.75, yaw: -.6, pitch: -.5 }) };
 let camT; const saveCam = () => { clearTimeout(camT); camT = setTimeout(() => store.set('studio-cam', cam), 400); };
 function setView(k) { tour = null; cam = { ...VIEWS[k](), view: k }; clampCam(); touch(); saveCam(); drawViews(); }
-const drawViews = () => { $('#views').innerHTML = Object.keys(VIEWS).map(k => `<button data-v="${k}" aria-pressed="${cam.view === k}">${k}</button>`).join('') + `<button id="tour" aria-pressed="${!!tour}">${tour ? 'Stop walking' : 'Walk around the art'}</button><label>Walk distance<input type="range" id="away" min="50" max="200" step="5" value="${S.away}" aria-label="Distance of the walk from the art"><output>${away()}</output></label>`; };
+const drawViews = () => { $('#views').innerHTML = Object.keys(VIEWS).map(k => `<button data-v="${k}" aria-pressed="${cam.view === k}">${k}</button>`).join('') + `<button id="tour" aria-pressed="${!!tour}">${tour ? 'Stop walking' : 'Walk around the art'}</button><label>Walk distance<input type="range" id="away" min="50" max="200" step="5" value="${S.away}" aria-label="Distance of the walk from the art"><output>${away()}</output></label>`; $('#place').innerHTML = `<span>${tour ? 'Walking' : cam.view || 'Places'}<svg width="16" height="16" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10l8 8 8-8"/></svg></span>`; };
 // How far back the walk goes, compared with the standard distance. It never goes through a wall, so in a small room the walls decide.
 const away = () => S.away === 100 ? 'Standard' : S.away < 100 ? `${100 - S.away}% closer` : `${S.away - 100}% farther`;
 function showAway() { const i = $('#away'); if (i) { i.value = S.away; $('#views output').textContent = away(); } }
 $('#views').oninput = e => { if (e.target.id === 'away') { S.away = +e.target.value; showAway(); } };
 $('#views').onchange = () => apply();
-$('#views').onclick = e => { if (e.target.closest('#tour')) { tour ? endTour() : startTour(); $('#tour').focus({ preventScroll: true }); return; } const b = e.target.closest('[data-v]'); if (b) setView(b.dataset.v); };
+$('#views').onclick = e => { if (e.target.closest('#tour')) { tour ? endTour() : startTour(); menu(''); if (!phone) $('#tour').focus({ preventScroll: true }); return; } const b = e.target.closest('[data-v]'); if (b) { setView(b.dataset.v); menu(''); } };
 { const P = new Map(); let pinch = 0, from = [0, 0]; const ring = $('#stick');
   const mouse = e => e.pointerType === 'mouse', looking = e => !mouse(e) || e.buttons & 5;
   const aim = () => { ring.firstElementChild.style.transform = `rotate(${Math.atan2(stick.x, stick.z)}rad)`; };
@@ -202,10 +213,39 @@ $('#views').onclick = e => { if (e.target.closest('#tour')) { tour ? endTour() :
   cv.onpointermove = e => { steer(e); if (!looking(e)) { P.delete(e.pointerId); return; } const p = P.get(e.pointerId); if (!p) { if (mouse(e) && cv.hasPointerCapture(e.pointerId)) P.set(e.pointerId, [e.clientX, e.clientY]); return; } const dx = e.clientX - p[0], dy = e.clientY - p[1]; P.set(e.pointerId, [e.clientX, e.clientY]);
     if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) go(0, (d - pinch) * .015); pinch = d; return; }
     const k = .0032 * (cam.out ? 1.6 : 1); cam.yaw += cam.out ? dx * k : -dx * k; cam.pitch += cam.out ? -dy * k : dy * k; cam.view && (cam.view = '', drawViews()); clampCam(); touch(); saveCam(); };
-  cv.onpointerup = e => { steer(e); P.delete(e.pointerId); pinch = 0; }; cv.onpointercancel = e => { letGo(); P.delete(e.pointerId); pinch = 0; };
+  // On a phone a tap puts away whatever is open, or hides and shows the buttons. Two taps walk forward.
+  let tapT = 0, tapAt = 0, tapped = [0, 0], many = false, busy = false, since = 0;
+  cv.addEventListener('pointerdown', e => { if (!phone) return; if (P.size > 1) many = true; else { many = false; since = performance.now(); } }); cv.addEventListener('pointerdown', () => { busy = !!tour; }, true);
+  const tap = e => { const now = performance.now(); if (!phone || many || busy || now - since > 350 || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) return; clearTimeout(tapT);
+    if (now - tapAt < 320 && Math.hypot(e.clientX - tapped[0], e.clientY - tapped[1]) < 40) { glide = .5; return; } tapAt = now; tapped = [e.clientX, e.clientY]; tapT = setTimeout(tapArt, 330); };
+  cv.onpointerup = e => { steer(e); tap(e); P.delete(e.pointerId); pinch = 0; }; cv.onpointercancel = e => { letGo(); P.delete(e.pointerId); pinch = 0; };
   cv.addEventListener('wheel', e => { e.preventDefault(); go(0, -Math.sign(e.deltaY) * .3); drawViews(); }, { passive: false });
   cv.onkeydown = e => { const k = KEY[e.key]; if (k && !e.ctrlKey && !e.metaKey) { e.preventDefault(); keys.add(k); drawViews(); } }; cv.onkeyup = e => keys.delete(KEY[e.key]); addEventListener('blur', () => keys.clear()); cv.onblur = () => keys.clear();
   for (const b of document.querySelectorAll('#pad [data-w]')) { b.onpointerdown = () => { keys.add(b.dataset.w); drawViews(); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => keys.delete(b.dataset.w); b.onclick = e => { if (!e.detail) go(...{ f: [0, .4], b: [0, -.4], l: [-.4, 0], r: [.4, 0] }[b.dataset.w]); }; } }
+
+// ---------- Phone layout ----------
+const page = document.body.classList, controls = () => page.contains('open'), MENUS = { views: 'place', foot: 'more', read: 'chip' };
+function menu(k) { for (const m in MENUS) { const on = m === k && !page.contains('m-' + m); page.toggle('m-' + m, phone && on); $('#' + MENUS[m]).setAttribute('aria-expanded', on); } }
+let slideT = 0;
+function slide(open, tall = false) { if (!phone) return; menu(''); page.toggle('open', open); page.toggle('tall', open && tall); if (open) { page.remove('bare'); explain(false, true); } $('#grab').setAttribute('aria-expanded', open);
+  clearTimeout(slideT); if (open) slideT = setTimeout(() => page.add('short'), 280); else page.remove('short'); } // the view gives way once the controls have covered that part
+function tapArt() { if (Object.keys(MENUS).some(m => page.contains('m-' + m))) return menu(''); if (!$('#info').hidden) return explain(false); if (controls()) return slide(false); if (!exporting) page.toggle('bare'); }
+for (const m in MENUS) $('#' + MENUS[m]).onclick = () => menu(m);
+$('#kept').onclick = () => showTab('Versions'); $('#help2').onclick = () => showTab('Help'); $('#redo2').onclick = () => step(1); $('#busy').onclick = () => stopStill = true;
+{ const g = $('#grab'); let y0 = null, d = 0;
+  g.onpointerdown = e => { y0 = e.clientY; d = 0; g.setPointerCapture(e.pointerId); page.add('drag'); };
+  g.onpointermove = e => { if (y0 === null) return; d = e.clientY - y0; document.body.style.setProperty('--y', Math.max(-30, d) + 'px'); };
+  const end = keep => { if (y0 === null) return; y0 = null; page.remove('drag'); document.body.style.removeProperty('--y'); if (!keep) return; const tall = page.contains('tall'); if (d > 50) tall && d < innerHeight * .4 ? slide(true) : slide(false); else if (d < -25) slide(true, true); };
+  g.onpointerup = () => end(true); g.onpointercancel = () => end(false); g.onclick = () => { if (Math.abs(d) < 6) slide(false); d = 0; }; }
+{ const t = $('#thumb'), knob = t.firstElementChild, R = 30; // push farther to walk faster
+  const move = e => { const r = t.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, k = Math.min(1, R / Math.max(1, Math.hypot(x, y))); knob.style.transform = `translate(${x * k}px,${y * k}px)`; thumb = Math.hypot(x, y) < 6 ? null : { x: x * k / R, z: -y * k / R }; };
+  const stop = () => { thumb = null; knob.style.transform = ''; };
+  t.onpointerdown = e => { t.setPointerCapture(e.pointerId); menu(''); endTour(); glide = 0; move(e); }; t.onpointermove = e => { if (t.hasPointerCapture(e.pointerId)) move(e); }; t.onpointerup = t.onpointercancel = stop; addEventListener('blur', stop); t.oncontextmenu = e => e.preventDefault();
+  t.onkeydown = e => { const k = KEY[e.key]; if (k) { e.preventDefault(); keys.add(k); } }; t.onkeyup = e => keys.delete(KEY[e.key]); t.onblur = () => keys.clear(); }
+function layout() { const typing = document.activeElement?.matches('input[type=number],input:not([type]),#boxname'); if (phone && small.matches && typing) return; // an on-screen keyboard is not a turned phone
+  phone = small.matches; for (const q of ['#views', '#read', '#info', '#toast', '#box']) phone ? document.body.append($(q)) : $('#stage').insertBefore($(q), $('#wait')); // on a phone these lie over the controls too
+  page.toggle('phone', phone); page.toggle('land', phone && innerWidth > innerHeight); if (!phone) for (const c of ['open', 'tall', 'short', 'bare', 'm-views', 'm-foot', 'm-read']) page.remove(c); $('#still').textContent = phone ? 'Save picture' : 'Save 4K still'; }
+addEventListener('resize', layout); small.onchange = layout;
 
 // ---------- Controls ----------
 const R = (id, label, min, max, step, f) => `<label class="row"><span>${label}<output id="o-${id}">${f(S[id])}</output></span><input type="range" id="${id}" data-k="${id}" min="${min}" max="${max}" step="${step}" value="${S[id]}"></label>`;
@@ -213,9 +253,9 @@ const F = { size: inch, hang: inch, stand: inch, ldist: inch, spread: inch, fram
 const r = (id, l, a, b, s) => R(id, l, a, b, s, F[id]);
 // Colors: Copy on one row turns the button on every other row into Paste, until Done.
 const SURF = { outer: 'Panel outside', inner: 'Panel inside', back: 'Far wall', left: 'Left wall', right: 'Right wall', front: 'Entry wall', floor: 'Floor', ceil: 'Ceiling' }, WALLS = ['back', 'left', 'right', 'front'];
-let copied = null;
+let copied = null, copying = false; // copying: a phone shows its Copy buttons only when asked
 const color = (k, l) => `<div class="hue"><label><input type="color" id="c-${k}" data-k="${k}" value="${S[k]}">${l}</label>${copied === k ? '<span>Copied</span>' : `<button id="p-${k}" data-${copied ? 'paste' : 'copy'}="${k}" aria-label="${copied ? `Paste onto ${l}` : `Copy ${l}`}">${copied ? 'Paste' : 'Copy'}</button>`}</div>`;
-const copyBar = () => copied ? `<div id="copybar" role="status"><p><i style="background:${S[copied]}"></i>${SURF[copied]} is copied. Click Paste on any other surface.</p><button data-many="walls">All walls</button><button data-many="all">Whole room</button><button id="copydone">Done</button></div>` : '';
+const copyBar = () => copied ? `<div id="copybar" role="status"><p><i style="background:${S[copied]}"></i>${SURF[copied]} is copied. Choose Paste on any other surface.</p><button data-many="walls">All walls</button><button data-many="all">Whole room</button><button id="copydone">Done</button></div>` : '';
 function paste(keys) { for (const k of keys) S[k] = S[copied]; apply(); drawBody(true); }
 const opt = (o, v) => Object.entries(o).map(([k, l]) => `<option value="${k}"${String(v) === k ? ' selected' : ''}>${l}</option>`).join('');
 const rank = k => !PANELS[k] ? 2 : PANELS[k].form === S.form ? 0 : 1; // samples drawn for this form come first
@@ -234,7 +274,7 @@ const TABS = {
    ${S.form === 'flat' ? r('lamps', 'Number of lamps', 1, 4, 1) + r('ldist', 'Lamps in front of panel', 24, 180, 1) + r('spread', 'Lamp spread', 0, 96, 1) : r('lift', 'Bulb height inside', -100, 100, 5)}
    ${r('ev', 'Camera exposure', -4, 6, .5)}<p>Exposure changes the picture, not the room. Leave it alone when comparing wattages.</p>`,
   Color: () => `<div id="pals">${PALS.map((p, i) => `<button data-pal="${i}"><i aria-hidden="true">${[1, 3, 5, 4, 7].map(j => `<b style="background:${p[j]}"></b>`).join('')}</i>${p[0]}</button>`).join('')}</div>
-   ${copyBar()}<div class="sw">${Object.entries(SURF).map(([k, l]) => color(k, l)).join('')}</div>
+   ${copied ? copyBar() : `<div class="copyhead only-phone"><span>${copying ? 'Pick the color to copy' : 'Tap a color to change it'}</span><button id="copystart">${copying ? 'Cancel' : 'Copy a color'}</button></div>`}<div class="sw${copying || copied ? ' copying' : ''}">${Object.entries(SURF).map(([k, l]) => color(k, l)).join('')}</div>
    <label class="row"><span>Panel finish</span><select id="finish" data-k="finish">${opt({ 0: 'Matte', 1: 'Gloss lacquer', 2: 'Mirror steel' }, S.finish)}</select></label>
    <label class="row"><span>White balance</span><select id="wb" data-k="wb">${opt({ .6: 'Like your eyes adjusting', 0: 'Warm, no adjusting', 1: 'Fully matched to the bulb' }, S.wb)}</select></label><p>White balance changes the picture, not the light in the room.</p>`,
   Room: () => `${r('w', 'Width', 10, 80, 1)}${r('d', 'Depth', 10, 80, 1)}${r('h', 'Ceiling height', 8, 30, .5)}${r('gloss', 'Floor shine', 0, 100, 5)}<label class="row"><span>Visitors</span><select id="people" data-k="people">${opt({ 0: 'None', 1: 'One', 2: 'Two', 3: 'Three', 4: 'Four' }, S.people)}</select></label><label class="row"><span>What visitors do</span><select id="crowd" data-k="crowd">${opt({ stand: 'Stand and look at the art', walk: 'Walk around and look at the art' }, S.crowd)}</select></label><p>The picture stays a little softer while visitors walk. Set them to stand for the sharpest view.</p>${r('fov', 'Lens width', 40, 100, 1)}`,
@@ -247,16 +287,20 @@ $('#body').addEventListener('toggle', e => { const i = e.target.dataset?.h; if (
 // A sample as a file: one full face, border included, the same as the SVGs in panels/
 function sampleFile(k) { const p = PANELS[k], cube = p.form === 'cube', B = 35.7, d = cube ? `M${-B} ${-B}H${1000 + B}V${1000 + B}H${-B}Z` + p.d.slice(p.d.indexOf('Z') + 1) : p.d;
   offer(p.name.toLowerCase().replace(/ /g, '-') + '.svg', new Blob([`<svg xmlns="http://www.w3.org/2000/svg" ${cube ? `width="60in" height="60in" viewBox="${-B} ${-B} ${1000 + 2 * B} ${1000 + 2 * B}"` : 'width="44in" height="39.7in" viewBox="-50 4.2 1100 991.5"'}><title>${p.name}</title><path fill="#000" fill-rule="evenodd" d="${d}"/></svg>`], { type: 'image/svg+xml' })); }
-function drawTabs() { $('#tabs').innerHTML = Object.keys(TABS).map(t => `<button role="tab" id="t-${t}" aria-selected="${t === tab}" data-t="${t}">${t}</button>`).join(''); }
+const ICONS = { Panel: 'M5 5h18v18H5zM14 5v18M5 14h18M14 9a5 5 0 1 0 0 10a5 5 0 1 0 0-10z', Light: 'M10.5 20h7M11.5 24h5M14 4a7 7 0 0 0-4 12.7V20h8v-3.3A7 7 0 0 0 14 4z', Color: 'M14 4c4.5 5.2 7 8.7 7 12a7 7 0 0 1-14 0c0-3.3 2.5-6.8 7-12zM14 19.5a3.5 3.5 0 0 0 3.5-3.5', Room: 'M4 5h20v18H4zM4 5l6 5h8l6-5M10 10v8M18 10v8M4 23l6-5h8l6 5' };
+function drawTabs() { $('#tabs').innerHTML = Object.keys(TABS).map(t => `<button role="tab" id="t-${t}" aria-selected="${t === tab}" data-t="${t}">${ICONS[t] ? `<svg class="ti" viewBox="0 0 28 28" aria-hidden="true"><path d="${ICONS[t]}"/></svg>` : ''}${t}</button>`).join(''); }
 const thumbs = {};
 function drawBody(keep) { const b = $('#body'), y = b.scrollTop, a = document.activeElement?.id; b.innerHTML = `<section role="tabpanel" aria-labelledby="t-${tab}">${TABS[tab]()}</section>`; b.scrollTop = keep ? y : 0; if (keep && a) document.getElementById(a)?.focus({ preventScroll: true });
   for (const p of b.querySelectorAll('.pats [data-pat]')) { const k = p.dataset.pat; if (!thumbs[k]) { const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(Design.patternCanvas(k), 0, 0, 200, 200); const i = new Image(); i.alt = ''; i.src = c.toDataURL(); thumbs[k] = i; } p.append(thumbs[k]); } read(); }
-$('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; copied = null; drawTabs(); drawBody(); } };
+$('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) phone && controls() && tab === b.dataset.t ? slide(false) : showTab(b.dataset.t); };
 $('#tabs').onkeydown = e => { const k = Object.keys(TABS), d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { tab = k[(k.indexOf(tab) + d + k.length) % k.length]; copied = null; drawTabs(); drawBody(); $('#t-' + tab).focus(); } };
+
+function showTab(t) { tab = t; copied = null; copying = false; drawTabs(); drawBody(); slide(true); }
 
 function read() {
   G = build(); const thin = info.line > 0, q = thin ? G.blur / G.shadow : G.blur / .15, word = q < .9 ? 'Crisp' : q < 2 ? 'Soft' : 'Haze', wall = S.form === 'flat' ? 'far wall' : 'nearest wall';
   $('#read').innerHTML = [[word, 'pattern edges'], [`${G.mag.toFixed(1)}×`, `pattern growth at the ${wall}`], [ftin(G.blur), thin ? `edge blur, on ${ftin(G.shadow)} lines` : 'edge blur'], [`${G.lux < 10 ? G.lux.toFixed(1) : Math.round(G.lux)} lux`, `direct light at the ${wall}`]].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('') + `<button id="ask" aria-expanded="${!$('#info').hidden}">What these mean</button>`;
+  $('#chip').innerHTML = `<span>${word} edges, ${G.lux < 10 ? G.lux.toFixed(1) : Math.round(G.lux)} lux</span>`; $('#chip').setAttribute('aria-label', `${word} edges. Show the numbers`);
   const flat = S.form === 'flat', lamp = flat ? 'lamps' : 'bulb', pct = Math.round(q * 100);
   $('#means').innerHTML = [[`Pattern edges: ${word}`, `Compares the edge blur with ${thin ? 'the width of the thinnest lines in the shadow' : 'a 6 in reference width, because this design has no thin lines'}. Right now the blur is ${pct}% of that width. Below 90% reads Crisp, 90% to 200% reads Soft, and above 200% reads Haze.`],
     [`Pattern growth: ${G.mag.toFixed(1)}×`, `How much larger the shadow is on the ${wall} than on the panel. It is the distance from the ${lamp} to the wall, divided by the distance from the ${lamp} to the panel.`],
@@ -268,11 +312,11 @@ let maskKey = '', job = 0;
 async function design() { const key = S.design === 'file' ? S.upload.length + S.upload.slice(-60) + S.mode + S.swap : S.design; if (key === maskKey) return; const j = ++job; let m;
   if (S.design === 'file') { const c = await Design.fromURL(S.upload); if (j !== job) return; m = Design.toMask(c, S.mode, S.rect).mask; if (S.swap) { const [a, b, x, y] = S.rect || [0, 0, N, N]; for (let i = 0; i < m.length; i++) { const p = i % N, q = i / N | 0; if (p > a && q > b && p < x - 1 && q < y - 1) m[i] = 255 - m[i]; } } } else m = Design.toMask(Design.patternCanvas(S.design), 'dark').mask;
   maskKey = key; sendMask(m); touch(); read(); }
-function apply(commit = true) { people(); showAway(); touch(); clampCam(); read(); if (commit) { const j = JSON.stringify(S); if (j !== hist[hi]) { hist = hist.slice(0, hi + 1).slice(-60); hist.push(j); hi = hist.length - 1; } store.set('studio', S); } $('#undo').disabled = !hi; $('#redo').disabled = hi >= hist.length - 1; return design().catch(() => toast('The panel design could not be read.')); }
+function apply(commit = true) { people(); showAway(); touch(); clampCam(); read(); if (commit) { const j = JSON.stringify(S); if (j !== hist[hi]) { hist = hist.slice(0, hi + 1).slice(-60); hist.push(j); hi = hist.length - 1; } store.set('studio', S); } $('#undo').disabled = !hi; $('#redo').disabled = $('#redo2').disabled = hi >= hist.length - 1; return design().catch(() => toast('The panel design could not be read.')); }
 function step(d) { if (filming || !hist[hi + d]) return; hi += d; S = JSON.parse(hist[hi]); store.set('studio', S); apply(false); drawBody(true); }
 $('#undo').onclick = () => step(-1); $('#redo').onclick = () => step(1);
-function explain(open) { $('#info').hidden = !open; $('#ask')?.setAttribute('aria-expanded', open); (open ? $('#shut') : $('#ask'))?.focus({ preventScroll: true }); }
-$('#read').onclick = e => { if (e.target.closest('#ask')) explain($('#info').hidden); }; $('#shut').onclick = () => explain(false); $('#info').onkeydown = e => { if (e.key === 'Escape') explain(false); };
+function explain(open, quiet) { $('#info').hidden = !open; $('#ask')?.setAttribute('aria-expanded', open); if (quiet) return; (open ? $('#shut') : $('#ask'))?.focus({ preventScroll: true }); }
+$('#read').onclick = e => { if (e.target.closest('#ask')) { explain($('#info').hidden); menu(''); } }; $('#shut').onclick = () => explain(false); $('#info').onkeydown = e => { if (e.key === 'Escape') explain(false); };
 addEventListener('keydown', e => { if (e.key === 'Escape') { endTour(); if (filming) stopStill = true; } });
 addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && e.target.type !== 'number') { e.preventDefault(); step(e.shiftKey ? 1 : -1); } });
 const NUM = new Set(['people', 'finish', 'wb']);
@@ -291,7 +335,8 @@ function clean(j) { j = straight(j); const s = { ...DEF }; for (const k in DEF) 
   for (const k of PK) if (!/^#[0-9a-f]{6}$/i.test(s[k])) s[k] = DEF[k]; for (const k in LIMITS) s[k] = Math.max(LIMITS[k][0], Math.min(LIMITS[k][1], s[k])); for (const k of ['rep', 'lamps', 'finish', 'people']) s[k] |= 0; if (!has(FORMS, s.form)) s.form = 'cube'; if (!has(BULBS, s.bulb)) s.bulb = 'halogen'; if (s.crowd !== 'walk') s.crowd = 'stand'; if (!['auto', 'dark', 'light', 'lines'].includes(s.mode)) s.mode = 'auto'; if (!/^data:image\/png;base64,/.test(s.upload)) s.upload = ''; if (s.design === 'file' ? !s.upload : !has(Design.names, s.design)) s.design = 'star'; if (!Design.fits(s.design, s.form)) s.design = 'c1'; return s; }
 $('#body').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.sample) return sampleFile(d.sample);
-  if (d.copy) { copied = d.copy; drawBody(true); $('#copydone').focus({ preventScroll: true }); return; }
+  if (b.id === 'copystart') { copying = !copying; drawBody(true); return; }
+  if (d.copy) { copying = false; copied = d.copy; drawBody(true); $('#copydone').focus({ preventScroll: true }); return; }
   if (d.paste) return paste([d.paste]);
   if (d.many) return paste(d.many === 'walls' ? WALLS : [...WALLS, 'floor', 'ceil']);
   if (b.id === 'copydone') { const k = copied; copied = null; drawBody(true); $('#p-' + k).focus({ preventScroll: true }); return; }
@@ -300,7 +345,7 @@ $('#body').onclick = e => { const b = e.target.closest('button'); if (!b) return
   else if (d.ver) { S = clean(versions[d.ver].s); apply(); toast(`Version ${+d.ver + 1}`); } else if (d.del) { versions.splice(d.del, 1); store.set('studio-versions', versions); drawBody(true); }
   else if (b.id === 'save') saveScene(); else if (b.id === 'reset') { S = { ...DEF }; apply(); setView('Entrance'); drawBody(); toast('Back to the starting scene. Undo brings yours back.'); } };
 const saveScene = () => nameBox('Name your scene file.', 'scene', 'json', new Blob([JSON.stringify(S)], { type: 'application/json' }));
-$('#keep').onclick = () => { const c = document.createElement('canvas'); c.width = 320; c.height = 200; const k = Math.max(320 / cv.width, 200 / cv.height); c.getContext('2d').drawImage(cv, (320 - cv.width * k) / 2, (200 - cv.height * k) / 2, cv.width * k, cv.height * k); versions.push({ s: { ...S }, img: c.toDataURL('image/jpeg', .8) }); const saved = store.set('studio-versions', versions); tab = 'Versions'; drawTabs(); drawBody(); toast(saved ? `Version ${versions.length} kept.` : 'Kept until you close this page. Browser storage is full, so save a scene file.'); };
+$('#keep').onclick = () => { const c = document.createElement('canvas'); c.width = 320; c.height = 200; const k = Math.max(320 / cv.width, 200 / cv.height); c.getContext('2d').drawImage(cv, (320 - cv.width * k) / 2, (200 - cv.height * k) / 2, cv.width * k, cv.height * k); versions.push({ s: { ...S }, img: c.toDataURL('image/jpeg', .8) }); const saved = store.set('studio-versions', versions); if (phone) menu(''); else tab = 'Versions'; drawTabs(); drawBody(); toast(saved ? `Version ${versions.length} kept.` : 'Kept until you close this page. Browser storage is full, so save a scene file.'); };
 let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, 4500); }
 
 // ---------- 4K still ----------
@@ -308,18 +353,20 @@ let downloads = null; try { window.claude?.use?.('downloads').then(d => download
 const canSave = () => downloads || !window.claude; // on an ordinary website the browser saves files itself
 function browserSave(filename, data) { const a = document.createElement('a'), u = URL.createObjectURL(data); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); toast(`Saved ${filename} to your downloads.`); }
 const NOSAVE = 'Saving files is not available in this view. Open the page on claude.ai and try again.';
-async function offer(filename, data) { if (!canSave()) return toast(NOSAVE); if (!downloads) { browserSave(filename, data); return true; } try { await downloads.save({ filename, data }); toast(`Saved ${filename}.`); return true; } catch { toast('Nothing was saved.'); } }
+// On a phone the share sheet can put a picture straight into Photos.
+async function share(filename, data) { const files = [new File([data], filename, { type: data.type })]; if (!phone || !navigator.canShare?.({ files })) return; try { await navigator.share({ files }); return 'done'; } catch (e) { return e.name === 'AbortError' ? 'closed' : undefined; } }
+async function offer(filename, data) { if (!canSave()) return toast(NOSAVE); if (!downloads) { const s = await share(filename, data); if (s) return s === 'done'; browserSave(filename, data); return true; } try { await downloads.save({ filename, data }); toast(`Saved ${filename}.`); return true; } catch { toast('Nothing was saved.'); } }
 let stopStill = false;
 async function still(w = 3840, h = 2160, n = 160) {
-  const max = gl.getParameter(gl.MAX_TEXTURE_SIZE); if (max < w) { h = Math.round(h * max / w); w = max; } exporting = true; stopStill = false; const btn = $('#still'), T = target(w, h);
+  const max = gl.getParameter(gl.MAX_TEXTURE_SIZE); if (max < w) { h = Math.round(h * max / w); w = max; } exporting = true; stopStill = false; const btn = $(phone ? '#busy' : '#still'), was = btn.textContent, T = target(w, h); if (phone) { btn.hidden = false; btn.textContent = 'Getting ready'; }
   try { prepare(); const wait = async () => { while (!idle()) { await new Promise(r => setTimeout(r, 2)); if (!ok) throw Error('stopped'); } }; while (lmAge < 200 && !stopStill) { await wait(); mark(bounceStep(px)); if (lmAge % 20 === 0) btn.textContent = 'Cancel, settling the light'; }    for (let i = 0; i < n;) { await wait(); if (stopStill) return null; const d = band(trace, T, px, 1, 2); mark(Math.abs(d)); if (d > 0) { i++; btn.textContent = `Cancel, ${Math.round(i / n * 100)}% done`; } }
     const t = gl.createTexture(), f = gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     present(T, f, w, h); const bytes = new Uint8ClampedArray(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, bytes); gl.deleteTexture(t); gl.deleteFramebuffer(f);
     const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), line = w * 4; for (let y = 0; y < h; y++) g.putImageData(new ImageData(bytes.subarray((h - 1 - y) * line, (h - y) * line), w, 1), 0, y);
     return await new Promise(r => c.toBlob(r, 'image/png'));
-  } finally { drop(T); exporting = false; btn.textContent = 'Save 4K still'; touch(); }
+  } finally { drop(T); exporting = false; btn.textContent = was; $('#busy').hidden = true; size(); touch(); }
 }
-$('#still').onclick = async () => { if (exporting) { stopStill = true; return; } if (!ok || !compiled) return; if (!canSave()) return toast(NOSAVE); $('#film').disabled = true; try { const b = await still(); if (b) nameBox('Your still is ready.', 'still', 'png', b); else toast('Still canceled.'); } catch { toast('The still could not be rendered on this device.'); } finally { $('#film').disabled = false; } };
+$('#still').onclick = async () => { if (exporting) { stopStill = true; return; } if (!ok || !compiled) return; if (!canSave()) return toast(NOSAVE); $('#film').disabled = true; try { let wh = []; if (phone) { menu(''); slide(false); size(); const k = 2560 / Math.max(cv.width, cv.height); wh = [Math.round(cv.width * k), Math.round(cv.height * k)]; } const b = await still(...wh); if (b) nameBox(phone ? 'Your picture is ready.' : 'Your still is ready.', phone ? 'picture' : 'still', 'png', b); else toast('Still canceled.'); } catch { toast('The still could not be rendered on this device.'); } finally { $('#film').disabled = false; } };
 
 // ---------- Share link ----------
 // The whole scene and where you stand, packed into the part of the address after #. That part is never sent to the web server.
@@ -342,21 +389,23 @@ async function openLink() {
 }
 addEventListener('hashchange', openLink);
 // One small window for the link and the finished video
-let boxURL = ''; function box(html) { if (boxURL) URL.revokeObjectURL(boxURL); boxURL = ''; $('#box').innerHTML = html ? `${html}<button id="boxshut">Close</button>` : ''; $('#box').hidden = !html; if (html) { $('#boxshut').onclick = () => box(''); $('#box').querySelector('input,button').focus({ preventScroll: true }); } }
+let boxURL = ''; function box(html) { if (boxURL) URL.revokeObjectURL(boxURL); boxURL = ''; $('#box').innerHTML = html ? `${html}<button id="boxshut">Close</button>` : ''; $('#box').hidden = !html; if (html) { $('#boxshut').onclick = () => box(''); $('#box').querySelector(phone ? 'button' : 'input,button').focus({ preventScroll: true }); } }
 // The name typed last is offered again for the next file, so a still, a video and a scene of one design can share it.
 const fileName = (t, end) => (t.trim().replace(new RegExp(`\\.${end}$`, 'i'), '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|[. ]+$/g, '').slice(0, 80).trim() || 'installation') + '.' + end;
 function nameBox(words, kind, end, data, extra = '') {
   const last = store.get('studio-name'), was = `${typeof last === 'string' && last ? last : 'installation'} ${kind}`;
   box(`<p>${words}</p>${extra}<label for="boxname">File name</label><input id="boxname" maxlength="80" autocomplete="off" spellcheck="false" value="${esc(was)}"><button class="main" id="boxsave">Save file</button>`);
   const i = $('#boxname'), go = async () => { const n = fileName(i.value, end), base = n.slice(0, -end.length - 1).replace(new RegExp(` ${kind}$`), ''); store.set('studio-name', base); if (await offer(n, data) && !extra) box(''); };
-  i.focus({ preventScroll: true }); i.select(); i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; $('#boxsave').onclick = go;
+  if (phone) $('#boxsave').focus({ preventScroll: true }); else { i.focus({ preventScroll: true }); i.select(); } i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; $('#boxsave').onclick = go;
 }
 $('#box').onkeydown = e => { if (e.key === 'Escape') box(''); };
 $('#link').onclick = async () => {
+  menu('');
   if (S.design === 'file') { box('<p>Your own panel drawing is too large to fit in a link. Send a scene file instead. The other person opens it from the Versions tab.</p><button class="main" id="boxsave">Save scene file</button>'); $('#boxsave').onclick = saveScene; return; }
+  if (phone && window.ClipboardItem) try { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': makeLink().then(t => new Blob([t], { type: 'text/plain' })) })]); return toast('Link copied. Paste it into an email or message.'); } catch { } // a phone lets go of the tap before the link is ready, unless it is promised like this
   let link; try { link = await makeLink(); } catch { return toast('This browser can\'t make a link. Save a scene file in the Versions tab instead.'); }
   let copied = false; try { await navigator.clipboard.writeText(link); copied = true; } catch { }
-  box(`<p>${copied ? 'Link copied. Paste it into an email or message.' : 'Press Ctrl+C, or Command+C on a Mac, to copy this link.'} It opens this design on the website, seen from where you are standing now.</p><input readonly aria-label="Link to this design" value="${esc(link)}">`); $('#box input').select();
+  box(`<p>${copied ? 'Link copied. Paste it into an email or message.' : phone ? 'Press and hold the link to copy it.' : 'Press Ctrl+C, or Command+C on a Mac, to copy this link.'} It opens this design on the website, seen from where you are standing now.</p><input readonly aria-label="Link to this design" value="${esc(link)}">`); $('#box input').select();
 };
 
 // ---------- Video of the walk ----------
@@ -420,7 +469,7 @@ if (!cam || !Array.isArray(cam.p)) cam = { ...VIEWS.Entrance(), view: 'Entrance'
 hist = [JSON.stringify(S)]; G = build();
 try { if (!gl) throw Error('no webgl2'); setup(); } catch (e) { console.error(e); $('#wait').hidden = true; $('#nogl').hidden = false; }
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost(); }); cv.addEventListener('webglcontextrestored', () => { try { setup(); maskKey = ''; design(); } catch (e) { console.error(e); } });
-clampCam(); drawViews(); drawTabs(); drawBody(); apply(false); openLink();
+layout(); clampCam(); drawViews(); drawTabs(); drawBody(); apply(false); openLink();
 if (ok) { const ro = new ResizeObserver(size); ro.observe($('#stage')); size(); raf = requestAnimationFrame(frame); }
 window.studio = { still, film, makeLink, walkPath, ready: () => compiled, perf: () => ({ lmAge, px, pxCap, lo: lo && [lo.w, lo.h, lo.n], hi: hiT && [hiT.w, hiT.h, hiT.n] }), scene: () => ({ faces: G.faces, L: G.L, I: G.I, lc: kelvin(G.K), W: G.W, D: G.D, H: G.H, cam: camera(), fov: S.fov, ex: exposure(), r: S.src / 2000, col: Object.fromEntries(PK.map(k => [k, lin(S[k])])), frame: S.frame * IN }), get state() { return S; }, get cam() { return cam; }, set cam(c) { cam = c; touch(); }, set(o) { Object.assign(S, o); return apply(); }, setView, startTour, stroll, artCenter, stop() { cancelAnimationFrame(raf); }, Design };
 }

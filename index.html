@@ -4,7 +4,9 @@
 <link rel="icon" type="image/png" href="poquitoware.png">
 <meta name="claude:search" content="A live 3D studio for laser-cut light installations. Load a panel design, choose a form, bulb, wattage and colors, and walk through a gallery as the shadows, bounced color and floor reflections change. Dark full-screen room view with a control panel. Also called a shadow lantern simulator or gallery lighting modeler.">
 <meta name="description" content="Design laser-cut light installations in 3D. Load a panel design, choose the bulb and colors, and walk around the room as the shadows change.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Light Studio"><meta name="theme-color" content="#110e10">
+<link rel="apple-touch-icon" href="touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Josefin+Sans:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#110e10;--pane:#1c171a;--line:#3b3237;--ink:#f6eff0;--dim:#bdb0b4;--hot:#35c4bb;--ink2:#06201f}
@@ -97,15 +99,85 @@ p{margin:0;color:var(--dim);font-size:14px}
 @media(max-width:820px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:46% minmax(0,1fr)}
 #pane header{padding:10px 16px 4px}#foot{padding:8px 16px}#read{gap:2px 16px;padding:26px 14px 8px;font-size:13px}#read b{font-size:17px}
 #pad{right:8px;top:8px}#pad p{display:none}#info{left:8px;bottom:8px;width:calc(100% - 16px);max-height:calc(100% - 16px);z-index:1}#views{left:8px;top:8px;max-width:calc(100% - 164px);flex-wrap:nowrap;overflow-x:auto}#views button{flex:none}}
+/* Phones. studio.js adds "phone" to the page on small touch screens, "land" when it is held sideways, "open" and "tall" for the controls, and "bare" when every button is hidden. */
+.ti,#place,#more,#thumb,#chip,#grab,#hold,#busy,.only-phone{display:none}
+.phone{--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--rt:env(safe-area-inset-right,0px);--nav:calc(56px + max(6px,var(--b)));--sh:min(402px,57.5dvh);display:block;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.phone .only-phone{display:flex}
+.phone #stage{position:fixed;inset:0 0 auto;height:100dvh}.phone.short #stage{height:calc(100dvh - var(--sh) + 16px)}
+.phone #hold{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.phone :is(#pad,#pane header img,#pane header h1,#redo,#film,#by,#ver){display:none}
+.phone #pane{display:contents}
+.phone #pane header{position:fixed;z-index:4;top:calc(var(--t) + 6px);right:calc(var(--rt) + 8px);padding:0}.phone #pane header div{gap:0}
+.phone :is(#undo,#more,#place,#chip){display:flex;align-items:center;justify-content:center;background:none;border:0;padding:0;height:44px;min-height:44px}
+.phone :is(#undo,#more){width:44px}
+.phone :is(#undo,#more,#place,#chip) span{display:flex;align-items:center;justify-content:center;gap:5px;height:34px;min-width:34px;border-radius:17px;background:#110e10b8;border:1px solid #fff3;font-size:15px}
+.phone #undo:disabled{opacity:1}.phone #undo:disabled span{color:#fff6}
+.phone #place{position:absolute;left:calc(var(--l) + 12px);top:calc(var(--t) + 6px)}.phone #place span{padding:0 10px 0 14px}
+.phone #chip{position:absolute;left:calc(var(--l) + 12px);bottom:calc(var(--nav) + 6px)}.phone #chip span{padding:0 14px;font-size:14px}
+.phone #thumb{display:grid;place-items:center;position:absolute;right:calc(var(--rt) + 14px);bottom:calc(var(--nav) + 10px);width:84px;height:84px;border-radius:50%;background:#110e1073;border:1px solid #fff5;padding:0;touch-action:none;min-height:0}
+#thumb i{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#f6eff0eb;color:#1c171a}#thumb svg{width:26px;height:26px}
+.phone :is(#views,#foot,#read){display:none;background:var(--pane);border:1px solid var(--line);border-radius:14px;overflow:hidden auto;overscroll-behavior:contain}
+.phone.m-views #views{display:block;left:calc(var(--l) + 12px);top:calc(var(--t) + 52px);width:236px;max-width:none;max-height:calc(100dvh - var(--t) - 64px);z-index:5}
+.phone.m-foot #foot{display:grid;grid-template-columns:1fr;gap:0;padding:0;position:fixed;z-index:5;right:calc(var(--rt) + 12px);top:calc(var(--t) + 52px);width:256px;max-height:calc(100dvh - var(--t) - 64px)}
+.phone :is(#views,#foot) button{width:100%;min-height:46px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0 16px;justify-content:space-between;font-size:16px;font-weight:400;color:var(--ink)}
+.phone #views button[aria-pressed=true]{color:var(--hot)}
+.phone #views label{display:grid;grid-template-columns:1fr auto;border:0;border-radius:0;background:none;gap:0;padding:10px 16px;font-size:14px}.phone #views label input{grid-row:2;grid-column:1/-1;width:100%;height:36px}
+.phone #foot p{display:flex;padding:12px 16px;font-size:13px}
+.phone.m-read #read{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:16px;left:calc(var(--l) + 12px);right:auto;width:min(369px,calc(100% - 24px));bottom:calc(var(--nav) + 104px);max-height:calc(100% - var(--nav) - 116px);pointer-events:auto;color:var(--dim);font-size:13px;z-index:3}
+.phone #read b{font-size:20px;color:var(--ink)}.phone #read button{grid-column:1/-1;margin:0;color:var(--ink)}
+.phone #info{z-index:4;left:calc(var(--l) + 8px);width:auto;right:calc(var(--rt) + 8px);bottom:calc(var(--nav) + 8px);max-height:calc(100% - var(--nav) - var(--t) - 16px)}
+.phone #toast{top:calc(var(--t) + 58px);bottom:auto;z-index:6;width:max-content;font-size:15px;pointer-events:none}
+.phone :is(#views,#read,#info,#toast,#box){position:fixed}.phone #box{z-index:8;-webkit-user-select:text;user-select:text}
+.phone #busy:not([hidden]){display:flex;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--nav) + 20px);z-index:4;border-radius:22px;white-space:nowrap}
+.phone #tabs{position:fixed;z-index:3;left:0;right:0;bottom:0;height:var(--nav);padding:3px calc(var(--rt) + 8px) 0 calc(var(--l) + 8px);grid-template-columns:repeat(4,1fr);align-items:start;border:0;background:linear-gradient(transparent,#000d 45%)}
+.phone #tabs button{flex-direction:column;gap:1px;font-size:13px;height:50px;border:0;color:var(--ink);font-weight:400}.phone :is(#t-Versions,#t-Help){display:none}
+.phone .ti{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.phone.open #tabs{background:var(--pane);border-top:1px solid var(--line)}.phone.open #tabs button[aria-selected=true]{color:var(--hot)}
+.phone :is(#grab,#body){display:block;position:fixed;left:0;right:0;visibility:hidden;transform:translateY(var(--sh));transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s;background:var(--pane);z-index:2}
+.phone #grab{bottom:calc(var(--sh) - 28px);height:28px;min-height:0;width:100%;padding:0;border:0;border-radius:16px 16px 0 0;touch-action:none}
+#grab i{display:block;width:40px;height:5px;margin:auto;border-radius:3px;background:#8a7c82}
+.phone #body{bottom:0;height:calc(var(--sh) - 27px);padding:4px calc(var(--rt) + 16px) calc(var(--nav) + 12px) calc(var(--l) + 16px);overscroll-behavior:contain;font-size:14px}
+.phone.open :is(#grab,#body){visibility:visible;transform:translateY(var(--y,0px))}.phone.drag :is(#grab,#body){transition:none}
+.phone.tall{--sh:calc(100dvh - var(--t) - 60px)}.phone.tall.short #stage{height:calc(100dvh - min(402px,57.5dvh) + 16px)}
+.phone.open :is(#thumb,#chip){display:none}
+.phone.bare :is(#pane header,#place,#chip,#thumb,#tabs){display:none}
+/* Each control on one line */
+.phone section{gap:4px}.phone #body p{margin:4px 0 8px;font-size:13px}
+.phone #body label.row{grid-template-columns:112px minmax(0,1fr) 80px;gap:10px;align-items:center;min-height:44px;line-height:1.2}.phone #body label.row>span{display:contents}
+.phone #body label.row output{order:3;text-align:right;font-size:13px}.phone #body label.row input[type=range]{order:2;height:40px}.phone #body label.row select{order:2;grid-column:2/-1}
+.phone #body :is(select,input[type=number]){height:40px;font-size:16px}
+.phone .two{gap:16px}.phone #body .two label.row{grid-template-columns:auto minmax(0,1fr)}
+.phone #forms{gap:6px}.phone #forms button{min-height:54px;gap:0;padding:2px 0;background:#2a2327}.phone #forms svg{width:24px;height:24px}.phone #forms button[aria-pressed=true],.phone .pats button[aria-pressed=true]{outline-width:2px;outline-offset:0}
+.phone .pats{display:flex;overflow-x:auto;margin:0 -16px;padding:3px 16px 8px;scrollbar-width:none}.phone .pats button{flex:none;width:58px;height:58px}
+.phone .row>.lab{padding-top:8px}
+.phone #pals{gap:6px}.phone #pals button{padding:6px 4px 5px;line-height:1.2}.phone #pals i{height:16px}
+.phone .copyhead{justify-content:space-between;align-items:center;min-height:44px}.phone .copyhead button{background:none;border:0;padding:0;color:var(--hot);font-weight:600;min-height:44px}
+.phone .sw{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 6px;margin-bottom:8px}.phone .hue{flex-direction:column;gap:4px;justify-content:start}.phone .hue label{flex:none;flex-direction:column;gap:3px;font-size:13px;text-align:center;line-height:1.2;min-height:0}
+.phone .hue :is(button,span){display:none;width:100%;font-size:14px;min-height:38px;align-items:center;justify-content:center}.phone .copying .hue :is(button,span){display:flex}
+.phone #copybar{top:-4px}.phone #copybar p{font-size:14px}
+.phone section>.file+p{order:9}
+.phone:has(#busy:not([hidden])) :is(#chip,#thumb,#tabs){display:none}
+/* Held sideways: the controls sit at the side */
+.phone.land{--nav:0px;--rail:calc(76px + var(--rt));--sh:100dvh}
+.phone.land #tabs{left:auto;top:0;width:var(--rail);height:auto;padding:0 var(--rt) 0 0;grid-template-columns:1fr;align-content:center;gap:8px;background:var(--pane);border:0;border-left:1px solid var(--line)}
+.phone.land #grab{display:none}.phone.land #body{left:auto;right:var(--rail);top:0;height:auto;width:min(340px,48vw);padding:14px 16px max(16px,var(--b));transform:translateX(100%);border-radius:16px 0 0 16px}.phone.land.open #body{transform:none}
+.phone.land #stage{height:100dvh;right:var(--rail)}.phone.land.short #stage{right:calc(var(--rail) + min(340px,48vw) - 16px)}
+.phone.land.bare #stage{right:0}
+.phone.land #pane header{right:calc(var(--rail) + 8px)}.phone.land.open #pane header{right:calc(var(--rail) + min(340px,48vw) + 8px)}
+.phone.land #thumb{right:14px;bottom:calc(var(--b) + 12px)}.phone.land #chip{bottom:calc(var(--b) + 8px)}.phone.land.m-foot #foot{right:calc(var(--rail) + 12px)}
+.phone.land.m-read #read{bottom:calc(var(--b) + 56px);max-height:calc(100% - 68px)}
+@media(prefers-reduced-motion:reduce){.phone :is(#grab,#body){transition:none}}
 </style></head><body>
 <main id="stage"><canvas id="view" tabindex="0" aria-label="3D gallery view. Drag to look, double-click to walk forward, hold the right mouse button or use the arrow keys to walk."></canvas>
-<div id="views"></div>
+<canvas id="hold" hidden aria-hidden="true"></canvas>
+<button id="place" aria-expanded="false" aria-controls="views"></button><div id="views"></div>
 <div id="pad"><span></span><button data-w="f" aria-label="Walk forward">↑</button><span></span><button data-w="l" aria-label="Step left">←</button><button data-w="b" aria-label="Walk back">↓</button><button data-w="r" aria-label="Step right">→</button><p>Double-click to walk forward. Or hold the right mouse button and push the mouse the way you want to go.</p></div>
 <div id="stick" hidden aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><path d="M32 3l8 11H24z"/></svg></div>
+<button id="chip" aria-expanded="false" aria-controls="read"></button><button id="thumb" aria-label="Walk. Push the way you want to go, or use the arrow keys."><i><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4v20M4 14h20M11 7l3-3 3 3M11 21l3 3 3-3M7 11l-3 3 3 3M21 11l3 3-3 3"/></svg></i></button><button id="busy" hidden></button>
 <div id="read" aria-live="off"></div><div id="info" role="region" aria-label="What the numbers mean" hidden><dl id="means"></dl><button id="shut">Close</button></div><div id="toast" role="status" hidden></div><div id="box" role="dialog" aria-label="Share" hidden></div><div id="wait" role="status">Preparing the 3D view…</div><div id="stop" hidden><p>The 3D view stopped on this computer. If starting it again doesn't work, quit the app completely and reopen it.</p><button id="again" class="main">Start it again</button></div><div id="nogl" hidden>The 3D view could not start. Quit this app or browser completely, open it again, and come back to this page. If that doesn't help, try another browser, such as Chrome or Edge.</div></main>
-<aside id="pane"><header><img src="poquitoware.png" alt="PoquitoWare" width="44" height="44"><h1>Light Installation Studio</h1><div><button id="undo" aria-label="Undo" title="Undo">↶</button><button id="redo" aria-label="Redo" title="Redo">↷</button></div></header>
-<div id="tabs" role="tablist"></div><div id="body"></div>
-<div id="foot"><button id="keep">Keep version</button><button id="link">Copy link</button><button id="film">Save video</button><button id="still" class="main">Save 4K still</button><p id="by">A PoquitoWare app</p><p id="ver">Version 10</p></div></aside>
+<aside id="pane"><header><img src="poquitoware.png" alt="PoquitoWare" width="44" height="44"><h1>Light Installation Studio</h1><div><button id="undo" aria-label="Undo" title="Undo"><span>↶</span></button><button id="redo" aria-label="Redo" title="Redo">↷</button><button id="more" aria-label="More: keep, share, save, help" aria-expanded="false" aria-controls="foot"><span><svg width="20" height="20" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><circle cx="6" cy="14" r="2.4"/><circle cx="14" cy="14" r="2.4"/><circle cx="22" cy="14" r="2.4"/></svg></span></button></div></header>
+<div id="tabs" role="tablist"></div><button id="grab" aria-label="Put the controls away. Drag down to put them away, or up for more room."><i></i></button><div id="body"></div>
+<div id="foot"><button id="keep">Keep version</button><button id="kept" class="only-phone">Kept versions</button><button id="link">Copy link</button><button id="film">Save video</button><button id="still" class="main">Save 4K still</button><button id="redo2" class="only-phone">Redo</button><button id="help2" class="only-phone">Help</button><p class="only-phone">To make a movie, open this design on a computer. Copy link takes it there.</p><p id="by">A PoquitoWare app</p><p id="ver">Version 11</p></div></aside>
 <script type="x-shader" id="fs">#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;
 uniform vec3 room,camP,camR,camU,camF,dP,dR,dU,dF;uniform vec2 res;uniform float tanF;uniform int frame,first,spp,ns;uniform float wt,pre;
