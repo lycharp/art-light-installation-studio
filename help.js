@@ -22,6 +22,7 @@ const HELP = (() => {
       ['Walk forward', 'Double-click. Keep clicking to keep going.'],
       ['Walk any direction', 'Hold the right mouse button and push the mouse the way you want to go. The arrow keys, W A S D and the arrow buttons do the same. The mouse wheel moves you forward and back.'],
       ['Walk around the art', 'Circles the piece slowly from well back in the room and keeps facing it. Lens width in the Room tab shows more or less of the room. For a flat panel it sweeps from side to side in front. Click in the room or press Esc to stop.'],
+      ['Distance', 'Sets how close or far the walk stays from the art, also in a saved video. You can move it while you walk. The walk never goes through a wall, so to go farther back, make the room larger or raise Lens width in the Room tab.'],
       ['Entrance, Corner, Close, Beneath', 'Jump to a set place in the room.'],
       ['Cutaway', 'Shows the room from outside. Drag to turn it, and use the wheel to move closer.'],
       ['Touch screen', 'Drag to look, and pinch to move forward and back.']
@@ -34,7 +35,7 @@ const HELP = (() => {
       ['Swap metal and openings', 'Also appears after you load a file. Tick it if the design looks inside out.'],
       ['Size', 'The width of the piece, or the height for a house. A larger piece in the same room gives sharper shadows that are enlarged less.'],
       ['Bottom edge above floor', 'How high the piece hangs. At zero it stands on the floor.'],
-      ['Turn or Rotation', 'Turns the piece on its cable. A flat panel turns like a clock hand.'],
+      ['Turn or Rotation', 'Turns the piece on its cable. A flat panel turns like a clock hand. At 0 the piece hangs square with the walls.'],
       ['Distance from wall', 'Flat panel only. Farther from the wall makes a larger, softer shadow.'],
       ['Pattern repeat', 'How many copies fill each face. Once is one large copy, and 4 × 4 is sixteen small ones. Smaller copies have finer lines, which blur sooner.'],
       ['Solid border', 'Adds plain metal around each face. It goes to zero when you load a file, because your file should include its own border.']
@@ -67,10 +68,10 @@ const HELP = (() => {
     ])],
     ['Saving and versions', list([
       ['Keep version', 'Stores the design with a small picture in the Versions tab. Opening one leaves you standing where you are.'],
-      ['Save 4K still', 'Makes a large, clean picture of what you see now. It can take a while on a modest computer. Click the button again to cancel.'],
+      ['Save 4K still', 'Makes a large, clean picture of what you see now. It can take a while on a modest computer. You choose the file name when it is done. Click the button again to cancel.'],
       ['Copy link', 'Makes a web address that opens this exact design on the website, seen from where you are standing. Anyone with the link can open it, walk around and change their own copy. It never changes yours. Your own panel drawing is too large for a link, so send a scene file instead.'],
-      ['Save video', 'Films one walk around the art as an MP4 of up to 30 seconds. It usually takes a few minutes, so keep the page in front until it finishes. Then you can watch it and save it. Click the button again to cancel.'],
-      ['Save scene file, Open scene', 'A scene file holds the whole setup, including your panel design. Use it as a backup, to move to another computer, or to send to someone.'],
+      ['Save video', 'Films one walk around the art as an MP4 of up to 30 seconds. It usually takes about five minutes, so keep the page in front until it finishes. Then you can watch it, name it and save it. Click the button again to cancel.'],
+      ['Save scene file, Open scene', 'A scene file holds the whole setup, including your panel design. You choose the file name when you save it. Use it as a backup, to move to another computer, or to send to someone.'],
       ['Start over', 'Goes back to the starting scene. The undo arrow at the top brings yours back.']
     ])],
     ['Making panel files', `<p>Draw one face of the piece, flat, in solid black on white. Black is metal and white is cut away.</p>

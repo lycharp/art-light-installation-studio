@@ -81,6 +81,8 @@ p{margin:0;color:var(--dim);font-size:14px}
 #views{position:absolute;left:16px;top:16px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 190px)}
 #views button{background:#0009;border-color:#fff3;font-size:14px;padding:0 12px}
 #views button[aria-pressed=true]{border-color:var(--hot)}
+#views label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid #fff3;border-radius:8px;background:#0009;color:#fff;font-size:14px;flex:none}
+#views label input{width:120px;margin:0}#views output{min-width:4.5em}
 #vers{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #vers div{display:grid;gap:4px}
 #vers img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
@@ -103,10 +105,10 @@ p{margin:0;color:var(--dim);font-size:14px}
 <div id="read" aria-live="off"></div><div id="info" role="region" aria-label="What the numbers mean" hidden><dl id="means"></dl><button id="shut">Close</button></div><div id="toast" role="status" hidden></div><div id="box" role="dialog" aria-label="Share" hidden></div><div id="wait" role="status">Preparing the 3D view…</div><div id="stop" hidden><p>The 3D view stopped on this computer. If starting it again doesn't work, quit the app completely and reopen it.</p><button id="again" class="main">Start it again</button></div><div id="nogl" hidden>The 3D view could not start. Quit this app or browser completely, open it again, and come back to this page. If that doesn't help, try another browser, such as Chrome or Edge.</div></main>
 <aside id="pane"><header><img src="poquitoware.png" alt="PoquitoWare" width="44" height="44"><h1>Light Installation Studio</h1><div><button id="undo" aria-label="Undo" title="Undo">↶</button><button id="redo" aria-label="Redo" title="Redo">↷</button></div></header>
 <div id="tabs" role="tablist"></div><div id="body"></div>
-<div id="foot"><button id="keep">Keep version</button><button id="link">Copy link</button><button id="film">Save video</button><button id="still" class="main">Save 4K still</button><p id="by">A PoquitoWare app</p><p id="ver">Version 9</p></div></aside>
+<div id="foot"><button id="keep">Keep version</button><button id="link">Copy link</button><button id="film">Save video</button><button id="still" class="main">Save 4K still</button><p id="by">A PoquitoWare app</p><p id="ver">Version 10</p></div></aside>
 <script type="x-shader" id="fs">#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;
-uniform vec3 room,camP,camR,camU,camF;uniform vec2 res;uniform float tanF;uniform int frame,first,spp,ns;uniform float wt,pre;
+uniform vec3 room,camP,camR,camU,camF,dP,dR,dU,dF;uniform vec2 res;uniform float tanF;uniform int frame,first,spp,ns;uniform float wt,pre;
 uniform int nf;uniform vec3 fo[8],fu[8],fv[8],fn[8];uniform vec3 fe[40];uniform vec4 fm[8];uniform float frameW,rep;
 uniform int nl;uniform vec3 lp[4],ld[4];uniform float lr,li,cosO;uniform vec3 lc;uniform float showB,bClamp;
 uniform vec3 colW[6],outer,inner;uniform float gloss,finish;uniform int people;uniform vec3 pp[4];uniform ivec3 prow;uniform sampler2D pv,pb,pu;uniform highp usampler2D pt;uniform highp sampler2DArray pic;uniform vec4 wire;
@@ -212,10 +214,12 @@ vec3 view(vec3 ro,vec3 rd,int si,float rot){vec3 col=vec3(0.),th=vec3(1.),h=vec3
   col+=th*lit;b++;t0=seen;th*=f;if(H.mir>0.)th*=mix(vec3(.82),H.al,.35);if(max(th.r,max(th.g,th.b))<.003)break;rd=glossy(H,rd);if(dot(rd,H.n)<=0.)break;if(H.tile==4)cl=min(cl,bClamp*mix(.12,1.,H.g*H.g*H.g));ro=p;}
  for(int i=nf0-1;i>=0;i--){float w=fa[i]*tame(fc[i]),v=(1.-fa[i])*tame(col);col=(fc[i]*w+col*v)/(w+v);}
  return col;}
+// When in the picture's moment to look, from -.5 to .5. A film picture is spread over a short time, like a real camera's, so a moving pattern flows instead of jumping.
+float moment(int i){return (float((i*(spp==8?3:7))%spp)+.5)/float(spp)-.5;}
 // Where in the square of a picture point to look. Quick pictures use the same even spread every time, so nothing shimmers.
 vec2 spot(int i){if(pre<1.)return vec2(R(),R());float n=float(spp),a=float(i),b=spp==4?float((i*2+1)%5):float((i*5)%spp);return fract((vec2(a,b)+.5)/n+float(frame)*vec2(.7548777,.5698403));}
 void main(){s=uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(frame)*26699u+1u;R();R();s^=uint(gl_FragCoord.y)*7919u;R();vec3 c=vec3(0.);float rot=R()*6.2831853,ws=0.;
- for(int i=0;i<spp;i++){vec2 q=(gl_FragCoord.xy+spot(i)-.5*res-.5)/res.y*2.*tanF;vec3 v=view(camP,normalize(camF+camR*q.x+camU*q.y),i,rot);if(!(dot(v,v)<1e12))v=vec3(0.);v=min(v,vec3(bClamp));float w=tame(v);c+=v*w;ws+=w;}
+ for(int i=0;i<spp;i++){vec2 q=(gl_FragCoord.xy+spot(i)-.5*res-.5)/res.y*2.*tanF;float k=moment(i);vec3 v=view(camP+dP*k,normalize(camF+dF*k+(camR+dR*k)*q.x+(camU+dU*k)*q.y),i,rot);if(!(dot(v,v)<1e12))v=vec3(0.);v=min(v,vec3(bClamp));float w=tame(v);c+=v*w;ws+=w;}
  c/=ws;if(first==0)c=mix(texelFetch(prev,ivec2(gl_FragCoord.xy),0).rgb,c,wt);o=vec4(c,1.);}
 #endif
 </script>

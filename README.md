@@ -31,6 +31,7 @@ Then open http://localhost:8000. There is nothing to install or build.
 
 The number in the bottom right corner of the page (`#ver` in `index.html`) goes up with each release, so you can tell which one you are looking at.
 
+- **Version 10:** Smoother videos, without black flashes and at 60 pictures a second. Choose the name of each file you save. Set how far the walk stays from the art. The piece now hangs square with the walls.
 - **Version 9:** Fine patterns no longer flicker in videos or while anything moves. The walk around the art stays farther back, so you see more of the room.
 - **Version 8:** Realistic visitors, who can stand or walk around and look at the art.
 - **Version 7:** Copy a link that opens your exact design, and save the walk around the art as a video.
