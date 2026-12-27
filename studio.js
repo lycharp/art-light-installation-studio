@@ -399,7 +399,7 @@ async function film({ w = 1920, h = 1080, spp = 8, frames = 0, longest = 30, fir
       await wait(); cam = path[still ? 0 : i]; if (strolling()) Visitors.step(1 / FPS, space(true), S.people); uniforms(trace); if (!still) smear(path, i); T.n = 0; T.row = 0; T.seed = 0;
       for (let d = 0; d <= 0;) { if (stopStill) return null; d = band(trace, T, px, spp, 4); mark(Math.abs(d)); await wait(); }
       present(T, null, w, h); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, shot); // reading the points back waits until the picture is complete. Handing over the canvas itself sometimes filmed it half drawn.
-      videoColors(shot, yuv, w, h); const f = new VideoFrame(yuv, { format: 'I420', codedWidth: w, codedHeight: h, colorSpace: { primaries: 'bt709', transfer: 'iec61966-2-1', matrix: 'bt709', fullRange: false }, timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(f, { keyFrame: i % (FPS * 5) === 0 }); f.close();
+      videoColors(shot, yuv, w, h); const f = new VideoFrame(yuv, { format: 'I420', codedWidth: w, codedHeight: h, colorSpace: { primaries: 'bt709', transfer: 'iec61966-2-1', matrix: 'bt709', fullRange: false }, timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(f, { keyFrame: i % (FPS * 10) === 0 }); f.close();
       while (enc.encodeQueueSize > 3 && !bad) await tick();
       const left = (performance.now() - t0) / (i + 1) * (path.length - i - 1) / 60000; btn.textContent = `Cancel, ${Math.floor((i + 1) / path.length * 100)}%` + (i < 5 ? '' : left < 1 ? ', under a minute' : `, ${Math.ceil(left)} min left`);
     }
