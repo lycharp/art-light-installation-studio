@@ -15,6 +15,7 @@ Open `index.html` through a web server, or use the GitHub Pages site for this re
 - **Look:** drag with the left mouse button.
 - **Walk:** double-click to go forward, or hold the right mouse button and push the mouse the way you want to go. The arrow keys work too.
 - **Walk around the art:** the button at the top circles the piece for you.
+- **On a phone:** tap Panel, Light, Color or Room to slide the controls up, and drag them down to put them away. Push the round button to walk.
 - **Panel designs:** one face of the piece, drawn flat. Black is metal, white is cut away. SVG, DXF, PNG and JPG files work.
 
 Designs you load and versions you keep stay in your browser. Nothing is uploaded. A copied link holds the design itself, in the part of the address that browsers don't send to the web server.
@@ -31,6 +32,7 @@ Then open http://localhost:8000. There is nothing to install or build.
 
 The number in the bottom right corner of the page (`#ver` in `index.html`) goes up with each release, so you can tell which one you are looking at.
 
+- **Version 11:** A layout for phones. The art fills the screen, the controls slide up and away, and saving and sharing sit behind one button. The computer layout is the same.
 - **Version 10:** Smoother videos, without black flashes and at 60 pictures a second. Choose the name of each file you save. Set how far the walk stays from the art. The piece now hangs square with the walls.
 - **Version 9:** Fine patterns no longer flicker in videos or while anything moves. The walk around the art stays farther back, so you see more of the room.
 - **Version 8:** Realistic visitors, who can stand or walk around and look at the art.
