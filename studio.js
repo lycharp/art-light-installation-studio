@@ -375,6 +375,13 @@ function smear(path, i) {
   const here = cam, look = j => { cam = path[Math.max(0, Math.min(path.length - 1, j))]; return camera(); }, a = look(i - 1), b = look(i + 1), k = .5 / (Math.min(path.length - 1, i + 1) - Math.max(0, i - 1) || 1); cam = here;
   for (const [n, q] of [['dP', 'p'], ['dR', 'r'], ['dU', 'u'], ['dF', 'f']]) gl.uniform3fv(trace.u(n), V.m(V.s(b[q], a[q]), k));
 }
+// Turns screen colors, stored bottom row first, into the kind every video player expects: brightness for each point, and color for each square of four.
+function videoColors(rgb, out, w, h) {
+  let o = 0, u = w * h, v = u * 5 / 4;
+  for (let y = 0; y < h; y++) for (let p = (h - 1 - y) * w * 4, end = p + w * 4; p < end; p += 4) out[o++] = (11966 * rgb[p] + 40254 * rgb[p + 1] + 4064 * rgb[p + 2] + 1081344) >> 16;
+  for (let y = 0; y < h; y += 2) { const line = w * 4; for (let p = (h - 1 - y) * line, end = p + line; p < end; p += 8) { const q = p - line, r = rgb[p] + rgb[p + 4] + rgb[q] + rgb[q + 4], g = rgb[p + 1] + rgb[p + 5] + rgb[q + 1] + rgb[q + 5], b = rgb[p + 2] + rgb[p + 6] + rgb[q + 2] + rgb[q + 6];
+    out[u++] = (-6596 * r - 22189 * g + 28785 * b + 33685504) >> 18; out[v++] = (28785 * r - 26146 * g - 2639 * b + 33685504) >> 18; } }
+}
 async function film({ w = 1920, h = 1080, spp = 8, frames = 0, longest = 30, first = 0, still = false } = {}) {
   let codec, conf; for (const c of CODECS) { conf = { codec: c[0], width: w, height: h, bitrate: 18e6, framerate: FPS, ...(c[1] === 'avc' ? { avc: { format: 'avc' } } : {}) }; try { if ((await VideoEncoder.isConfigSupported(conf)).supported) { codec = c[1]; break; } } catch { } }
   if (!codec) throw Error('codec');
@@ -383,7 +390,7 @@ async function film({ w = 1920, h = 1080, spp = 8, frames = 0, longest = 30, fir
   const tick = () => new Promise(r => setTimeout(r, 2)), wait = async () => { while (!idle()) { await tick(); if (!ok) throw Error('stopped'); } if (bad) throw bad; };
   try {
     await wait(); cv.width = w; cv.height = h; prepare(); const path = walkPath(frames, longest).slice(0, first || undefined); T = target(w, h, [gl.RGBA16F, gl.HALF_FLOAT]); T.film = true;
-    const shot = new Uint8Array(w * h * 4), upright = new ImageData(w, h), line = w * 4, sheet = new OffscreenCanvas(w, h), draw = sheet.getContext('2d', { alpha: false, willReadFrequently: true });
+    const shot = new Uint8Array(w * h * 4), yuv = new Uint8Array(w * h * 3 / 2);
     const mux = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec, width: w, height: h, frameRate: FPS }, fastStart: 'in-memory' });
     enc = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: e => bad = e }); enc.configure(conf);
     while (lmAge < 200 && !stopStill) { await wait(); mark(bounceStep(px)); }
@@ -392,8 +399,7 @@ async function film({ w = 1920, h = 1080, spp = 8, frames = 0, longest = 30, fir
       await wait(); cam = path[still ? 0 : i]; if (strolling()) Visitors.step(1 / FPS, space(true), S.people); uniforms(trace); if (!still) smear(path, i); T.n = 0; T.row = 0; T.seed = 0;
       for (let d = 0; d <= 0;) { if (stopStill) return null; d = band(trace, T, px, spp, 4); mark(Math.abs(d)); await wait(); }
       present(T, null, w, h); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, shot); // reading the points back waits until the picture is complete. Handing over the canvas itself sometimes filmed it half drawn.
-      for (let y = 0; y < h; y++) upright.data.set(shot.subarray((h - 1 - y) * line, (h - y) * line), y * line);
-      draw.putImageData(upright, 0, 0); const f = new VideoFrame(sheet, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(f, { keyFrame: i % (FPS * 5) === 0 }); f.close();
+      videoColors(shot, yuv, w, h); const f = new VideoFrame(yuv, { format: 'I420', codedWidth: w, codedHeight: h, colorSpace: { primaries: 'bt709', transfer: 'iec61966-2-1', matrix: 'bt709', fullRange: false }, timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(f, { keyFrame: i % (FPS * 5) === 0 }); f.close();
       while (enc.encodeQueueSize > 3 && !bad) await tick();
       const left = (performance.now() - t0) / (i + 1) * (path.length - i - 1) / 60000; btn.textContent = `Cancel, ${Math.floor((i + 1) / path.length * 100)}%` + (i < 5 ? '' : left < 1 ? ', under a minute' : `, ${Math.ceil(left)} min left`);
     }
