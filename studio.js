@@ -383,7 +383,7 @@ async function film({ w = 1920, h = 1080, spp = 8, frames = 0, longest = 30, fir
   const tick = () => new Promise(r => setTimeout(r, 2)), wait = async () => { while (!idle()) { await tick(); if (!ok) throw Error('stopped'); } if (bad) throw bad; };
   try {
     await wait(); cv.width = w; cv.height = h; prepare(); const path = walkPath(frames, longest).slice(0, first || undefined); T = target(w, h, [gl.RGBA16F, gl.HALF_FLOAT]); T.film = true;
-    const shot = new Uint8Array(w * h * 4), upright = new Uint8Array(w * h * 4), line = w * 4;
+    const shot = new Uint8Array(w * h * 4), upright = new ImageData(w, h), line = w * 4, sheet = new OffscreenCanvas(w, h), draw = sheet.getContext('2d', { alpha: false, willReadFrequently: true });
     const mux = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec, width: w, height: h, frameRate: FPS }, fastStart: 'in-memory' });
     enc = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: e => bad = e }); enc.configure(conf);
     while (lmAge < 200 && !stopStill) { await wait(); mark(bounceStep(px)); }
@@ -392,8 +392,8 @@ async function film({ w = 1920, h = 1080, spp = 8, frames = 0, longest = 30, fir
       await wait(); cam = path[still ? 0 : i]; if (strolling()) Visitors.step(1 / FPS, space(true), S.people); uniforms(trace); if (!still) smear(path, i); T.n = 0; T.row = 0; T.seed = 0;
       for (let d = 0; d <= 0;) { if (stopStill) return null; d = band(trace, T, px, spp, 4); mark(Math.abs(d)); await wait(); }
       present(T, null, w, h); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, shot); // reading the points back waits until the picture is complete. Handing over the canvas itself sometimes filmed it half drawn.
-      for (let y = 0; y < h; y++) upright.set(shot.subarray((h - 1 - y) * line, (h - y) * line), y * line);
-      const f = new VideoFrame(upright, { format: 'RGBX', codedWidth: w, codedHeight: h, timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(f, { keyFrame: i % (FPS * 5) === 0 }); f.close();
+      for (let y = 0; y < h; y++) upright.data.set(shot.subarray((h - 1 - y) * line, (h - y) * line), y * line);
+      draw.putImageData(upright, 0, 0); const f = new VideoFrame(sheet, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(f, { keyFrame: i % (FPS * 5) === 0 }); f.close();
       while (enc.encodeQueueSize > 3 && !bad) await tick();
       const left = (performance.now() - t0) / (i + 1) * (path.length - i - 1) / 60000; btn.textContent = `Cancel, ${Math.floor((i + 1) / path.length * 100)}%` + (i < 5 ? '' : left < 1 ? ', under a minute' : `, ${Math.ceil(left)} min left`);
     }
